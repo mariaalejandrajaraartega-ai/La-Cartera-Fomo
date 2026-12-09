@@ -1,21 +1,45 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#059669" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="La Cartera Fomo" />
-  <title>La Cartera Fomo</title>
-  <!-- Ícono SVG de La Cartera Fomo para pestaña y app instalable -->
-  <link id="pwa-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E" />
+<link id="pwa-icon" rel="icon" type="image/png" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="pwa-manifest" rel="manifest" href="" />
   <script>
-    // Genera el manifest PWA en memoria para que Android/Chrome reconozca la app instalable sin archivos extra
-    (function setupManifest() {
-      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E";
+    // Genera un ícono PNG real con <canvas> para que iPhone y Android muestren el logo y no solo la letra "L"
+    (function setupPwaAssets() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Fondo degradado verde esmeralda
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#10b981');
+      grad.addColorStop(1, '#047857');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Círculo interior suave como badge del logo
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.arc(256, 232, 152, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Emoji / logo central
+      ctx.font = '190px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🐮', 256, 238);
+
+      // Etiqueta inferior "FOMO"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 54px system-ui, -apple-system, sans-serif';
+      ctx.fillText('FOMO', 256, 435);
+
+      const pngDataUrl = canvas.toDataURL('image/png');
+
+      const favEl = document.getElementById('pwa-icon');
+      const appleEl = document.getElementById('pwa-apple-icon');
+      if (favEl) favEl.setAttribute('href', pngDataUrl);
+      if (appleEl) appleEl.setAttribute('href', pngDataUrl);
+
       const manifest = {
         name: 'La Cartera Fomo',
         short_name: 'Cartera Fomo',
@@ -24,8 +48,8 @@
         background_color: '#0f172a',
         theme_color: '#059669',
         icons: [
-          { src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
-          { src: iconSvg, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' }
+          { src: pngDataUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: pngDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
         ]
       };
       const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
@@ -105,6 +129,8 @@
       { id: 'chucho', name: 'Chucho', defaultPartnerId: null, color: 'from-emerald-600 to-green-700', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
       { id: 'jara', name: 'Jara', defaultPartnerId: null, color: 'from-orange-500 to-red-600', bank: 'Nu Colombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
       { id: 'johis', name: 'Johis', defaultPartnerId: null, color: 'from-pink-500 to-purple-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'cami', name: 'Cami', defaultPartnerId: 'valen', color: 'from-teal-500 to-cyan-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'valen', name: 'Valen', defaultPartnerId: 'cami', color: 'from-rose-500 to-amber-500', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
     ];
 
     const BANKS_COLOMBIA = [
@@ -252,6 +278,7 @@
       const [profiles, setProfiles] = useState(saved?.profiles || {});
       const [events, setEvents] = useState(saved?.events || [{ id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() }]);
       const [selectedEventId, setSelectedEventId] = useState(saved?.selectedEventId || 'parche-general');
+      const [guestsByEvent, setGuestsByEvent] = useState(saved?.guestsByEvent || {});
       const [expenses, setExpenses] = useState(saved?.expenses || []);
       const [settlementChecks, setSettlementChecks] = useState(saved?.settlementChecks || {});
       const [appSettings, setAppSettings] = useState(saved?.appSettings || { useCoupleCrossings: true, disabledPairs: [] });
@@ -259,12 +286,12 @@
       useEffect(() => {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            currentMemberId, profiles, events, selectedEventId, expenses, settlementChecks, appSettings
+            currentMemberId, profiles, events, selectedEventId, guestsByEvent, expenses, settlementChecks, appSettings
           }));
         } catch (err) {
           console.error('Error guardando en localStorage:', err);
         }
-      }, [currentMemberId, profiles, events, selectedEventId, expenses, settlementChecks, appSettings]);
+      }, [currentMemberId, profiles, events, selectedEventId, guestsByEvent, expenses, settlementChecks, appSettings]);
 
       const [activeTab, setActiveTab] = useState('gastos');
       const [toastMessage, setToastMessage] = useState(null);
@@ -274,12 +301,15 @@
       const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
       const [showNewEventModal, setShowNewEventModal] = useState(false);
       const [showPairsConfigModal, setShowPairsConfigModal] = useState(false);
+      const [showGuestsModal, setShowGuestsModal] = useState(false);
 
+      const [guestName, setGuestName] = useState('');
+      const [guestBank, setGuestBank] = useState('Nequi');
+      const [guestAccount, setGuestAccount] = useState('');
       const [expDesc, setExpDesc] = useState('');
       const [expAmount, setExpAmount] = useState('');
       const [expPaidBy, setExpPaidBy] = useState('aleja');
       const [expParticipants, setExpParticipants] = useState(INITIAL_MEMBERS.map((m) => m.id));
-
       const [newEventName, setNewEventName] = useState('');
       const [newEventEmoji, setNewEventEmoji] = useState('🍻');
 
@@ -339,37 +369,57 @@
       }, [currentMemberId, pendingMemberId, profiles]);
 
       const currentEvent = useMemo(() => events.find((e) => e.id === selectedEventId) || events[0] || { id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() }, [events, selectedEventId]);
+      const eventGuests = useMemo(() => guestsByEvent[selectedEventId] || [], [guestsByEvent, selectedEventId]);
+
+      const activePeopleList = useMemo(() => {
+        const guestObjs = eventGuests.map((g, idx) => ({
+          id: g.id,
+          name: g.name,
+          isGuest: true,
+          color: ['from-amber-500 to-orange-600', 'from-cyan-500 to-teal-600', 'from-fuchsia-500 to-purple-600', 'from-lime-600 to-emerald-600'][idx % 4],
+          bank: g.bank || 'Nequi',
+          accountType: 'Externo del parche',
+          accountNumber: g.accountNumber || '',
+          breB: ''
+        }));
+        return [...membersList, ...guestObjs];
+      }, [membersList, eventGuests]);
+
+      const activePeopleMap = useMemo(() => {
+        const map = { ...membersMap };
+        activePeopleList.forEach((p) => {
+          if (p.isGuest) map[p.id] = p;
+        });
+        return map;
+      }, [membersMap, activePeopleList]);
+
       const eventExpenses = useMemo(() => expenses.filter((exp) => (exp.eventId || 'parche-general') === selectedEventId), [expenses, selectedEventId]);
       const totalEventSpent = useMemo(() => eventExpenses.reduce((acc, item) => acc + (Number(item.amount) || 0), 0), [eventExpenses]);
 
       const settlementResult = useMemo(() => {
         const activePairsList = allDynamicPairs.filter((pair) => !(appSettings.disabledPairs || []).includes(pair.slice().sort().join('-')));
-        return calculateSmartSettlement(eventExpenses, membersMap, activePairsList, appSettings.useCoupleCrossings !== false);
-      }, [eventExpenses, membersMap, allDynamicPairs, appSettings]);
+        return calculateSmartSettlement(eventExpenses, activePeopleMap, activePairsList, appSettings.useCoupleCrossings !== false);
+      }, [eventExpenses, activePeopleMap, allDynamicPairs, appSettings]);
 
       const enrichedTransfers = useMemo(() => {
-        return settlementResult.transfers.map((tr) => {
+        return (settlementResult.transfers || []).map((tr) => {
           const checkDocId = `${selectedEventId}__${tr.id}`;
-          const checkData = settlementChecks[checkDocId] || {};
+          const savedCheck = settlementChecks[checkDocId] || {};
           return {
             ...tr,
             checkDocId,
-            isPaid: Boolean(checkData.paid),
-            createdAt: checkData.createdAt || currentEvent.createdAt || Date.now()
+            isPaid: Boolean(savedCheck.paid),
+            createdAt: savedCheck.createdAt || Date.now()
           };
         });
-      }, [settlementResult.transfers, settlementChecks, selectedEventId, currentEvent]);
+      }, [settlementResult, selectedEventId, settlementChecks]);
 
       const personalSummary = useMemo(() => {
-        if (!currentMemberId) return { iOwe: [], owedToMe: [], totalIOwe: 0, totalOwedToMe: 0 };
         const iOwe = enrichedTransfers.filter((t) => t.from === currentMemberId && !t.isPaid);
         const owedToMe = enrichedTransfers.filter((t) => t.to === currentMemberId && !t.isPaid);
-        return {
-          iOwe,
-          owedToMe,
-          totalIOwe: iOwe.reduce((sum, t) => sum + t.amount, 0),
-          totalOwedToMe: owedToMe.reduce((sum, t) => sum + t.amount, 0)
-        };
+        const totalIOwe = iOwe.reduce((sum, t) => sum + t.amount, 0);
+        const totalOwedToMe = owedToMe.reduce((sum, t) => sum + t.amount, 0);
+        return { iOwe, owedToMe, totalIOwe, totalOwedToMe };
       }, [enrichedTransfers, currentMemberId]);
 
       const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
@@ -422,6 +472,34 @@
         showToast(`¡Parche "${newEventName.trim()}" creado!`);
       };
 
+      const handleAddExternalGuest = (e) => {
+        e.preventDefault();
+        if (!guestName.trim()) return;
+        const newGuest = {
+          id: `ext_${selectedEventId}_${Date.now().toString().slice(-5)}`,
+          name: `${guestName.trim()} (Ext)`,
+          bank: guestBank,
+          accountNumber: guestAccount.trim()
+        };
+        setGuestsByEvent((prev) => ({
+          ...prev,
+          [selectedEventId]: [...(prev[selectedEventId] || []), newGuest]
+        }));
+        setExpParticipants((prev) => [...prev, newGuest.id]);
+        setGuestName('');
+        setGuestAccount('');
+        showToast(`¡${newGuest.name} agregado al parche!`);
+      };
+
+      const handleRemoveExternalGuest = (guestId) => {
+        setGuestsByEvent((prev) => ({
+          ...prev,
+          [selectedEventId]: (prev[selectedEventId] || []).filter((g) => g.id !== guestId)
+        }));
+        setExpParticipants((prev) => prev.filter((id) => id !== guestId));
+        showToast('Invitado externo quitado del parche.');
+      };
+
       const handleAddExpense = (e) => {
         e.preventDefault();
         const cleanAmount = Number(String(expAmount).replace(/\D/g, ''));
@@ -456,8 +534,8 @@
       };
 
       const handleSendWhatsAppReminder = (tr) => {
-        const debtor = membersMap[tr.from];
-        const creditor = membersMap[tr.to];
+        const debtor = activePeopleMap[tr.from];
+        const creditor = activePeopleMap[tr.to];
         if (!debtor || !creditor) return;
         const bankDetails = creditor.accountNumber
           ? `\n💳 *Cuenta ${creditor.bank} (${creditor.accountType}):* ${creditor.accountNumber}${creditor.breB ? `\n🔑 *Llave Bre-B:* ${creditor.breB}` : ''}`
@@ -541,7 +619,7 @@
                 <div className="bg-white text-slate-900 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5">
                   <div className="flex items-center justify-between">
                     <h2 className="font-black text-base">¿Qué FOMO eres?</h2>
-                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">22 FOMOs</span>
+                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">{membersList.length} FOMOs</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[56vh] overflow-y-auto">
                     {membersList.map((m) => {
@@ -632,7 +710,7 @@
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center text-xl shadow-md">🐮</div>
                 <div>
                   <h1 className="font-extrabold text-base leading-tight text-slate-900">La Cartera Fomo</h1>
-                  <span className="text-[11px] text-emerald-700 font-semibold">22 FOMOs</span>
+                  <span className="text-[11px] text-emerald-700 font-semibold">{membersList.length} FOMOs</span>
                 </div>
               </div>
               <button onClick={() => setActiveTab('perfil')} className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 pl-1.5 pr-3 py-1.5 rounded-full border border-slate-200">
@@ -652,6 +730,9 @@
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ Parche</span>
               </button>
+              <button onClick={() => setShowGuestsModal(true)} className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl flex items-center gap-1 shrink-0 shadow-sm">
+                <span>+ Externo ({eventGuests.length})</span>
+              </button>
             </div>
           </header>
 
@@ -662,7 +743,7 @@
                   <p className="text-emerald-300 text-xs font-semibold uppercase">Total en {currentEvent.name}</p>
                   <h2 className="text-3xl font-black mt-1">{formatCOP(totalEventSpent)}</h2>
                   <div className="mt-4 flex gap-2.5">
-                    <button onClick={() => { setExpPaidBy(currentMemberId); setExpParticipants(membersList.map((m) => m.id)); setShowAddExpenseModal(true); }} className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
+                    <button onClick={() => { setExpPaidBy(currentMemberId); setExpParticipants(activePeopleList.map((m) => m.id)); setShowAddExpenseModal(true); }} className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
                       <Plus className="w-5 h-5" />
                       <span>Agregar Gasto</span>
                     </button>
@@ -674,7 +755,7 @@
 
                 <div className="space-y-3">
                   {eventExpenses.map((exp) => {
-                    const payer = membersMap[exp.paidBy];
+                    const payer = activePeopleMap[exp.paidBy];
                     const partCount = exp.participants?.length || 0;
                     return (
                       <div key={exp.id} className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
@@ -692,7 +773,7 @@
                           </div>
                         </div>
                         <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
-                          <span className="text-[11px] text-slate-500 font-semibold">Participan: {partCount}/22</span>
+                          <span className="text-[11px] text-slate-500 font-semibold">Participan: {partCount}/{activePeopleList.length}</span>
                           <button onClick={() => handleDeleteExpense(exp.id)} className="text-slate-400 hover:text-rose-600 p-1"><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </div>
@@ -724,8 +805,8 @@
                 </div>
 
                 {enrichedTransfers.map((tr) => {
-                  const debtor = membersMap[tr.from];
-                  const creditor = membersMap[tr.to];
+                  const debtor = activePeopleMap[tr.from];
+                  const creditor = activePeopleMap[tr.to];
                   return (
                     <div key={tr.id} className={`rounded-3xl p-4 border ${tr.isPaid ? 'bg-emerald-50/60 border-emerald-200 opacity-85' : 'bg-white border-slate-200 shadow-sm'}`}>
                       {tr.isCouplePriority && (
@@ -776,9 +857,9 @@
               <div className="space-y-3">
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input type="text" value={bankSearch} onChange={(e) => setBankSearch(e.target.value)} placeholder="Buscar FOMO o banco..." className="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium" />
+                  <input type="text" value={bankSearch} onChange={(e) => setBankSearch(e.target.value)} placeholder="Buscar FOMO, externo o banco..." className="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium" />
                 </div>
-                {membersList.filter((m) => m.name.toLowerCase().includes(bankSearch.toLowerCase()) || (m.bank || '').toLowerCase().includes(bankSearch.toLowerCase())).map((m) => (
+                {activePeopleList.filter((m) => m.name.toLowerCase().includes(bankSearch.toLowerCase()) || (m.bank || '').toLowerCase().includes(bankSearch.toLowerCase())).map((m) => (
                   <div key={m.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <MemberAvatar member={m} size="md" />
@@ -893,11 +974,11 @@
                   <div className="grid grid-cols-2 gap-3">
                     <input type="number" required min="100" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Valor (COP)" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-black" />
                     <select value={expPaidBy} onChange={(e) => setExpPaidBy(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-bold">
-                      {membersList.map((m) => <option key={m.id} value={m.id}>Pagó: {m.name}</option>)}
+                      {activePeopleList.map((m) => <option key={m.id} value={m.id}>Pagó: {m.name}</option>)}
                     </select>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto p-1 bg-slate-50 rounded-2xl border border-slate-200">
-                    {membersList.map((m) => {
+                    {activePeopleList.map((m) => {
                       const selected = expParticipants.includes(m.id);
                       return (
                         <button key={m.id} type="button" onClick={() => setExpParticipants((prev) => prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id])} className={`px-2.5 py-2 rounded-xl text-xs font-bold truncate ${selected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
@@ -908,6 +989,73 @@
                   </div>
                   <button type="submit" className="w-full bg-emerald-600 text-white font-black py-3.5 rounded-2xl shadow-lg">Guardar Gasto</button>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {showGuestsModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-black text-lg">Gente externa en {currentEvent.name}</h3>
+                    <p className="text-xs text-slate-500">Solo aplica para este parche sin alterar los 24 FOMOs</p>
+                  </div>
+                  <button onClick={() => setShowGuestsModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                </div>
+
+                <form onSubmit={handleAddExternalGuest} className="space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Nombre del invitado (Ej: Pipe, Caro)"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm font-semibold"
+                  />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <select
+                      value={guestBank}
+                      onChange={(e) => setGuestBank(e.target.value)}
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold"
+                    >
+                      {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                    <input
+                      type="text"
+                      value={guestAccount}
+                      onChange={(e) => setGuestAccount(e.target.value)}
+                      placeholder="Nequi / Cuenta (opcional)"
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium"
+                    />
+                  </div>
+                  <button type="submit" className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-2xl shadow-sm">
+                    + Agregar persona externa al parche
+                  </button>
+                </form>
+
+                <div className="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-slate-100">
+                  {eventGuests.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-2">Aún no hay gente externa en este parche.</p>
+                  ) : (
+                    eventGuests.map((g) => (
+                      <div key={g.id} className="flex items-center justify-between bg-amber-50/70 border border-amber-200 px-3 py-2 rounded-2xl">
+                        <div>
+                          <p className="text-xs font-extrabold text-slate-900">{g.name}</p>
+                          <p className="text-[11px] text-slate-600">{g.accountNumber ? `${g.bank}: ${g.accountNumber}` : g.bank}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExternalGuest(g.id)}
+                          className="text-rose-600 hover:bg-rose-100 p-1.5 rounded-xl"
+                          title="Quitar invitado"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}

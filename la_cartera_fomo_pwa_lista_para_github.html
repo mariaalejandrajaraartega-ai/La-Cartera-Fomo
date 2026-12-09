@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="La Cartera Fomo" />
+  <title>La Cartera Fomo</title>
+  <!-- Ícono SVG de La Cartera Fomo para pestaña y app instalable -->
+  <link id="pwa-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <script>
+    // Genera el manifest PWA en memoria para que Android/Chrome reconozca la app instalable sin archivos extra
+    (function setupManifest() {
+      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23059669'/%3E%3Ctext x='64' y='84' font-size='68' text-anchor='middle'%3E%F0%9F%90%AE%3C/text%3E%3C/svg%3E";
+      const manifest = {
+        name: 'La Cartera Fomo',
+        short_name: 'Cartera Fomo',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#0f172a',
+        theme_color: '#059669',
+        icons: [
+          { src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
+          { src: iconSvg, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestEl = document.getElementById('pwa-manifest');
+      if (manifestEl) manifestEl.setAttribute('href', URL.createObjectURL(blob));
+    })();
+  </script>
+  <!-- Tailwind CSS para estilos móviles modernos -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 y ReactDOM desde CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel para compilar JSX directamente en el navegador -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // Extraemos los hooks necesarios de React global
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Iconos SVG simples y autocontenidos para evitar dependencias externas rotas
+    const Icon = ({ path, className = "w-5 h-5" }) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d={path} />
+      </svg>
+    );
+
+    const Plus = ({ className }) => <Icon className={className} path="M12 5v14M5 12h14" />;
+    const Wallet = ({ className }) => <Icon className={className} path="M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M18 12a2 2 0 0 0 0 4h4v-4Z" />;
+    const CreditCard = ({ className }) => <Icon className={className} path="M2 7h20v10H2zM2 11h20" />;
+    const User = ({ className }) => <Icon className={className} path="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />;
+    const CheckCircle2 = ({ className }) => <Icon className={className} path="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3" />;
+    const Circle = ({ className }) => <Icon className={className} path="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" />;
+    const Copy = ({ className }) => <Icon className={className} path="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M16 4h2a2 2 0 0 1 2 2v4M8 2h8v4H8z" />;
+    const Check = ({ className }) => <Icon className={className} path="M20 6 9 17l-5-5" />;
+    const Bell = ({ className }) => <Icon className={className} path="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" />;
+    const Clock = ({ className }) => <Icon className={className} path="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2" />;
+    const Heart = ({ className }) => <Icon className={className} path="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />;
+    const Share2 = ({ className }) => <Icon className={className} path="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />;
+    const Trash2 = ({ className }) => <Icon className={className} path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />;
+    const Camera = ({ className }) => <Icon className={className} path="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />;
+    const Search = ({ className }) => <Icon className={className} path="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35" />;
+    const ArrowRight = ({ className }) => <Icon className={className} path="M5 12h14M12 5l7 7-7 7" />;
+    const Sparkles = ({ className }) => <Icon className={className} path="m12 3-1.9 5.8L4.3 10.7l5.8 1.9L12 18.4l1.9-5.8 5.8-1.9-5.8-1.9L12 3Z" />;
+    const Settings = ({ className }) => <Icon className={className} path="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />;
+    const ChevronDown = ({ className }) => <Icon className={className} path="m6 9 6 6 6-6" />;
+    const MessageCircle = ({ className }) => <Icon className={className} path="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />;
+    const Receipt = ({ className }) => <Icon className={className} path="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z" />;
+    const ShieldCheck = ({ className }) => <Icon className={className} path="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />;
+    const X = ({ className }) => <Icon className={className} path="M18 6 6 18M6 6l12 12" />;
+
+    // ============================================================================
+    // DATOS PRE-CARGADOS DE LOS 22 INTEGRANTES Y LAS 8 PAREJAS DEL PARCHE
+    // ============================================================================
+    const INITIAL_MEMBERS = [
+      { id: 'aleja', name: 'Aleja', defaultPartnerId: 'migue', color: 'from-pink-500 to-rose-500', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'migue', name: 'Migue', defaultPartnerId: 'aleja', color: 'from-blue-600 to-indigo-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'susa', name: 'Susa', defaultPartnerId: 'juanca', color: 'from-purple-500 to-fuchsia-500', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'juanca', name: 'JuanCa', defaultPartnerId: 'susa', color: 'from-emerald-500 to-teal-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'lau', name: 'Lau', defaultPartnerId: 'juanjo', color: 'from-amber-500 to-orange-500', bank: 'Nu Colombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'juanjo', name: 'Juanjo', defaultPartnerId: 'lau', color: 'from-cyan-500 to-blue-500', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'dania', name: 'Dani A', defaultPartnerId: 'juandabriel', color: 'from-rose-400 to-red-500', bank: 'Daviplata', accountType: 'Depósito Bajo Monto', accountNumber: '', breB: '' },
+      { id: 'juandabriel', name: 'Juandabriel', defaultPartnerId: 'dania', color: 'from-slate-600 to-slate-800', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'pani', name: 'Pani', defaultPartnerId: 'diego', color: 'from-violet-500 to-purple-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'diego', name: 'Diego', defaultPartnerId: 'pani', color: 'from-sky-500 to-indigo-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'viveros', name: 'Viveros', defaultPartnerId: 'andre', color: 'from-teal-500 to-emerald-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'andre', name: 'Andre', defaultPartnerId: 'viveros', color: 'from-fuchsia-500 to-pink-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'dapo', name: 'Dapo', defaultPartnerId: 'dapa', color: 'from-indigo-500 to-blue-700', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'dapa', name: 'Dapa', defaultPartnerId: 'dapo', color: 'from-orange-400 to-pink-500', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'manu', name: 'Manu', defaultPartnerId: 'chepe', color: 'from-red-500 to-orange-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'chepe', name: 'Chepe', defaultPartnerId: 'manu', color: 'from-green-600 to-emerald-700', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'pollo', name: 'Pollo', defaultPartnerId: null, color: 'from-yellow-500 to-amber-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'bach', name: 'Bach', defaultPartnerId: null, color: 'from-blue-500 to-cyan-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'cein', name: 'Cein', defaultPartnerId: null, color: 'from-purple-600 to-indigo-700', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+      { id: 'chucho', name: 'Chucho', defaultPartnerId: null, color: 'from-emerald-600 to-green-700', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'jara', name: 'Jara', defaultPartnerId: null, color: 'from-orange-500 to-red-600', bank: 'Nu Colombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
+      { id: 'johis', name: 'Johis', defaultPartnerId: null, color: 'from-pink-500 to-purple-600', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
+    ];
+
+    const BANKS_COLOMBIA = [
+      'Nequi', 'Bancolombia', 'Daviplata', 'Nu Colombia', 'Davivienda',
+      'Banco de Bogotá', 'Lulo Bank', 'Ualá', 'BBVA', 'Efectivo / Otro'
+    ];
+
+    const formatCOP = (amount) => '$ ' + Math.round(Number(amount) || 0).toLocaleString('es-CO');
+    const getInitials = (name) => {
+      if (!name) return '?';
+      const parts = name.trim().split(' ');
+      return parts.length > 1 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+    };
+
+    const compressImage = (file, maxWidth = 220, quality = 0.72) => {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+          const img = new Image();
+          img.src = event.target.result;
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, maxWidth / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+        };
+        reader.onerror = reject;
+      });
+    };
+
+    function calculateSmartSettlement(expenses, membersMap, activePairs, useCoupleCrossings) {
+      const netBalances = {};
+      Object.keys(membersMap).forEach((id) => { netBalances[id] = 0; });
+
+      expenses.forEach((exp) => {
+        const amount = Number(exp.amount) || 0;
+        const participants = Array.isArray(exp.participants) ? exp.participants : [];
+        if (amount <= 0 || participants.length === 0) return;
+        if (netBalances[exp.paidBy] !== undefined) netBalances[exp.paidBy] += amount;
+        const share = amount / participants.length;
+        participants.forEach((pId) => {
+          if (netBalances[pId] !== undefined) netBalances[pId] -= share;
+        });
+      });
+
+      const remainingBalances = {};
+      Object.entries(netBalances).forEach(([id, bal]) => { remainingBalances[id] = Math.round(bal); });
+
+      const transfers = [];
+
+      if (useCoupleCrossings && Array.isArray(activePairs)) {
+        activePairs.forEach(([idA, idB]) => {
+          if (!membersMap[idA] || !membersMap[idB]) return;
+          const balA = remainingBalances[idA] || 0;
+          const balB = remainingBalances[idB] || 0;
+
+          if (balA < -50 && balB > 50) {
+            const payAmount = Math.min(Math.abs(balA), balB);
+            if (payAmount > 50) {
+              transfers.push({ id: `${idA}_to_${idB}`, from: idA, to: idB, amount: payAmount, isCouplePriority: true });
+              remainingBalances[idA] += payAmount;
+              remainingBalances[idB] -= payAmount;
+            }
+          } else if (balB < -50 && balA > 50) {
+            const payAmount = Math.min(Math.abs(balB), balA);
+            if (payAmount > 50) {
+              transfers.push({ id: `${idB}_to_${idA}`, from: idB, to: idA, amount: payAmount, isCouplePriority: true });
+              remainingBalances[idB] += payAmount;
+              remainingBalances[idA] -= payAmount;
+            }
+          }
+        });
+      }
+
+      const debtors = [];
+      const creditors = [];
+      Object.entries(remainingBalances).forEach(([id, bal]) => {
+        const rounded = Math.round(bal);
+        if (rounded < -50) debtors.push({ id, amount: Math.abs(rounded) });
+        else if (rounded > 50) creditors.push({ id, amount: rounded });
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const debtor = debtors[i];
+        const creditor = creditors[j];
+        const settleAmount = Math.min(debtor.amount, creditor.amount);
+        if (settleAmount > 50) {
+          transfers.push({ id: `${debtor.id}_to_${creditor.id}`, from: debtor.id, to: creditor.id, amount: settleAmount, isCouplePriority: false });
+        }
+        debtor.amount -= settleAmount;
+        creditor.amount -= settleAmount;
+        if (debtor.amount <= 50) i++;
+        if (creditor.amount <= 50) j++;
+      }
+
+      return { netBalances, transfers };
+    }
+
+    const MemberAvatar = ({ member, size = 'md', showRing = false }) => {
+      const sizeClasses = {
+        xs: 'w-6 h-6 text-[10px]',
+        sm: 'w-8 h-8 text-xs',
+        md: 'w-10 h-10 text-sm',
+        lg: 'w-14 h-14 text-lg',
+        xl: 'w-20 h-20 text-2xl'
+      };
+      if (!member) {
+        return <div className={`${sizeClasses[size]} rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold shrink-0`}>?</div>;
+      }
+      return (
+        <div className={`${sizeClasses[size]} rounded-full bg-gradient-to-br ${member.color || 'from-emerald-500 to-teal-600'} text-white font-bold flex items-center justify-center overflow-hidden shrink-0 shadow-sm ${showRing ? 'ring-2 ring-offset-2 ring-emerald-500' : ''}`}>
+          {member.photoUrl ? <img src={member.photoUrl} alt={member.name} className="w-full h-full object-cover" /> : <span>{getInitials(member.name)}</span>}
+        </div>
+      );
+    };
+
+    function App() {
+      const STORAGE_KEY = 'la_cartera_fomo_v1';
+
+      const loadSavedState = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const saved = useMemo(() => loadSavedState(), []);
+
+      const [currentMemberId, setCurrentMemberId] = useState(saved?.currentMemberId || null);
+      const [onboardingStep, setOnboardingStep] = useState('select');
+      const [pendingMemberId, setPendingMemberId] = useState(null);
+
+      const [profiles, setProfiles] = useState(saved?.profiles || {});
+      const [events, setEvents] = useState(saved?.events || [{ id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() }]);
+      const [selectedEventId, setSelectedEventId] = useState(saved?.selectedEventId || 'parche-general');
+      const [expenses, setExpenses] = useState(saved?.expenses || []);
+      const [settlementChecks, setSettlementChecks] = useState(saved?.settlementChecks || {});
+      const [appSettings, setAppSettings] = useState(saved?.appSettings || { useCoupleCrossings: true, disabledPairs: [] });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            currentMemberId, profiles, events, selectedEventId, expenses, settlementChecks, appSettings
+          }));
+        } catch (err) {
+          console.error('Error guardando en localStorage:', err);
+        }
+      }, [currentMemberId, profiles, events, selectedEventId, expenses, settlementChecks, appSettings]);
+
+      const [activeTab, setActiveTab] = useState('gastos');
+      const [toastMessage, setToastMessage] = useState(null);
+      const [copiedId, setCopiedId] = useState(null);
+      const [bankSearch, setBankSearch] = useState('');
+
+      const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
+      const [showNewEventModal, setShowNewEventModal] = useState(false);
+      const [showPairsConfigModal, setShowPairsConfigModal] = useState(false);
+
+      const [expDesc, setExpDesc] = useState('');
+      const [expAmount, setExpAmount] = useState('');
+      const [expPaidBy, setExpPaidBy] = useState('aleja');
+      const [expParticipants, setExpParticipants] = useState(INITIAL_MEMBERS.map((m) => m.id));
+
+      const [newEventName, setNewEventName] = useState('');
+      const [newEventEmoji, setNewEventEmoji] = useState('🍻');
+
+      const [editBank, setEditBank] = useState('Nequi');
+      const [editAccountType, setEditAccountType] = useState('Ahorros / Celular');
+      const [editAccountNumber, setEditAccountNumber] = useState('');
+      const [editBreB, setEditBreB] = useState('');
+      const [editPartnerId, setEditPartnerId] = useState('');
+
+      const [nowTick, setNowTick] = useState(Date.now());
+      const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+      const lastNotifiedCycleRef = useRef(null);
+
+      const showToast = (msg, type = 'success') => {
+        setToastMessage({ msg, type });
+        setTimeout(() => setToastMessage(null), 3500);
+      };
+
+      const membersMap = useMemo(() => {
+        const map = {};
+        INITIAL_MEMBERS.forEach((base) => {
+          const live = profiles[base.id] || {};
+          const resolvedPartnerId = live.partnerId !== undefined ? live.partnerId : base.defaultPartnerId;
+          map[base.id] = { ...base, ...live, partnerId: resolvedPartnerId || null };
+        });
+        return map;
+      }, [profiles]);
+
+      const membersList = useMemo(() => INITIAL_MEMBERS.map((m) => membersMap[m.id]), [membersMap]);
+
+      const allDynamicPairs = useMemo(() => {
+        const seen = new Set();
+        const pairs = [];
+        membersList.forEach((m) => {
+          if (m.partnerId && membersMap[m.partnerId]) {
+            const key = [m.id, m.partnerId].sort().join('-');
+            if (!seen.has(key)) {
+              seen.add(key);
+              pairs.push([m.id, m.partnerId]);
+            }
+          }
+        });
+        return pairs;
+      }, [membersList, membersMap]);
+
+      const currentMember = currentMemberId ? membersMap[currentMemberId] || null : null;
+      const pendingMember = pendingMemberId ? membersMap[pendingMemberId] || null : null;
+
+      useEffect(() => {
+        const target = pendingMember || currentMember;
+        if (!target) return;
+        setEditBank(target.bank || 'Nequi');
+        setEditAccountType(target.accountType || 'Ahorros / Celular');
+        setEditAccountNumber(target.accountNumber || '');
+        setEditBreB(target.breB || '');
+        setEditPartnerId(target.partnerId || '');
+      }, [currentMemberId, pendingMemberId, profiles]);
+
+      const currentEvent = useMemo(() => events.find((e) => e.id === selectedEventId) || events[0] || { id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() }, [events, selectedEventId]);
+      const eventExpenses = useMemo(() => expenses.filter((exp) => (exp.eventId || 'parche-general') === selectedEventId), [expenses, selectedEventId]);
+      const totalEventSpent = useMemo(() => eventExpenses.reduce((acc, item) => acc + (Number(item.amount) || 0), 0), [eventExpenses]);
+
+      const settlementResult = useMemo(() => {
+        const activePairsList = allDynamicPairs.filter((pair) => !(appSettings.disabledPairs || []).includes(pair.slice().sort().join('-')));
+        return calculateSmartSettlement(eventExpenses, membersMap, activePairsList, appSettings.useCoupleCrossings !== false);
+      }, [eventExpenses, membersMap, allDynamicPairs, appSettings]);
+
+      const enrichedTransfers = useMemo(() => {
+        return settlementResult.transfers.map((tr) => {
+          const checkDocId = `${selectedEventId}__${tr.id}`;
+          const checkData = settlementChecks[checkDocId] || {};
+          return {
+            ...tr,
+            checkDocId,
+            isPaid: Boolean(checkData.paid),
+            createdAt: checkData.createdAt || currentEvent.createdAt || Date.now()
+          };
+        });
+      }, [settlementResult.transfers, settlementChecks, selectedEventId, currentEvent]);
+
+      const personalSummary = useMemo(() => {
+        if (!currentMemberId) return { iOwe: [], owedToMe: [], totalIOwe: 0, totalOwedToMe: 0 };
+        const iOwe = enrichedTransfers.filter((t) => t.from === currentMemberId && !t.isPaid);
+        const owedToMe = enrichedTransfers.filter((t) => t.to === currentMemberId && !t.isPaid);
+        return {
+          iOwe,
+          owedToMe,
+          totalIOwe: iOwe.reduce((sum, t) => sum + t.amount, 0),
+          totalOwedToMe: owedToMe.reduce((sum, t) => sum + t.amount, 0)
+        };
+      }, [enrichedTransfers, currentMemberId]);
+
+      const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+
+      useEffect(() => {
+        const timer = setInterval(() => {
+          const currentNow = Date.now();
+          setNowTick(currentNow);
+          const pendingList = enrichedTransfers.filter((t) => !t.isPaid);
+          if (pendingList.length > 0 && currentMember && notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+            const currentCycleIndex = Math.floor(currentNow / FIVE_HOURS_MS);
+            if (lastNotifiedCycleRef.current !== null && lastNotifiedCycleRef.current !== currentCycleIndex) {
+              new Notification('⏰ Recordatorio La Cartera Fomo (Cada 5h)', {
+                body: `Hay ${pendingList.length} transferencia(s) pendiente(s) en "${currentEvent.name}".`
+              });
+            }
+            lastNotifiedCycleRef.current = currentCycleIndex;
+          }
+        }, 1000);
+        return () => clearInterval(timer);
+      }, [enrichedTransfers, notificationsEnabled, currentMember, currentEvent]);
+
+      const getReminderCountdown = (createdAt) => {
+        const elapsed = Math.max(0, nowTick - (createdAt || nowTick));
+        const remainingMs = FIVE_HOURS_MS - (elapsed % FIVE_HOURS_MS);
+        const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+        const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((remainingMs % (1000 * 60)) / 1000);
+        return `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
+      };
+
+      const handleEnableNotifications = async () => {
+        if (!('Notification' in window)) return;
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          setNotificationsEnabled(true);
+          lastNotifiedCycleRef.current = Math.floor(Date.now() / FIVE_HOURS_MS);
+          showToast('¡Alertas cada 5 horas activadas!');
+        }
+      };
+
+      const handleCreateEvent = (e) => {
+        e.preventDefault();
+        if (!newEventName.trim()) return;
+        const slug = `${newEventName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString().slice(-4)}`;
+        setEvents((prev) => [{ id: slug, name: newEventName.trim(), emoji: newEventEmoji || '🍻', createdAt: Date.now() }, ...prev]);
+        setSelectedEventId(slug);
+        setNewEventName('');
+        setShowNewEventModal(false);
+        showToast(`¡Parche "${newEventName.trim()}" creado!`);
+      };
+
+      const handleAddExpense = (e) => {
+        e.preventDefault();
+        const cleanAmount = Number(String(expAmount).replace(/\D/g, ''));
+        if (!expDesc.trim() || cleanAmount <= 0 || expParticipants.length === 0) return;
+        setExpenses((prev) => [{
+          id: `exp_${Date.now()}`,
+          eventId: selectedEventId,
+          description: expDesc.trim(),
+          amount: cleanAmount,
+          paidBy: expPaidBy,
+          participants: expParticipants,
+          createdAt: Date.now()
+        }, ...prev]);
+        setExpDesc('');
+        setExpAmount('');
+        setShowAddExpenseModal(false);
+        showToast('¡Gasto agregado!');
+      };
+
+      const handleDeleteExpense = (id) => {
+        setExpenses((prev) => prev.filter((item) => item.id !== id));
+        showToast('Gasto eliminado.');
+      };
+
+      const handleTogglePaid = (tr) => {
+        const nextPaid = !tr.isPaid;
+        setSettlementChecks((prev) => ({
+          ...prev,
+          [tr.checkDocId]: { paid: nextPaid, createdAt: tr.createdAt || Date.now() }
+        }));
+        showToast(nextPaid ? '¡Pago verificado!' : 'Marcado como pendiente.');
+      };
+
+      const handleSendWhatsAppReminder = (tr) => {
+        const debtor = membersMap[tr.from];
+        const creditor = membersMap[tr.to];
+        if (!debtor || !creditor) return;
+        const bankDetails = creditor.accountNumber
+          ? `\n💳 *Cuenta ${creditor.bank} (${creditor.accountType}):* ${creditor.accountNumber}${creditor.breB ? `\n🔑 *Llave Bre-B:* ${creditor.breB}` : ''}`
+          : `\n⚠️ *${creditor.name}* aún no ha puesto su cuenta.`;
+        const text = `¡Hola *${debtor.name}*! 👋 Recordatorio de *La Cartera Fomo* (${currentEvent.emoji} ${currentEvent.name}):\n\n💸 Te toca transferirle *${formatCOP(tr.amount)}* a *${creditor.name}*.${bankDetails}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      };
+
+      const handleSaveProfile = (e, targetIdOverride = null, closeOnboarding = false) => {
+        if (e) e.preventDefault();
+        const targetId = targetIdOverride || currentMemberId;
+        if (!targetId) return;
+        const previousPartnerId = membersMap[targetId]?.partnerId || null;
+        const nextPartnerId = editPartnerId || null;
+
+        setProfiles((prev) => {
+          const updated = {
+            ...prev,
+            [targetId]: {
+              ...(prev[targetId] || {}),
+              bank: editBank,
+              accountType: editAccountType,
+              accountNumber: editAccountNumber.trim(),
+              breB: editBreB.trim(),
+              partnerId: nextPartnerId
+            }
+          };
+          if (previousPartnerId && previousPartnerId !== nextPartnerId) {
+            updated[previousPartnerId] = { ...(updated[previousPartnerId] || {}), partnerId: null };
+          }
+          if (nextPartnerId) {
+            updated[nextPartnerId] = { ...(updated[nextPartnerId] || {}), partnerId: targetId };
+          }
+          return updated;
+        });
+
+        if (closeOnboarding) {
+          setCurrentMemberId(targetId);
+          setPendingMemberId(null);
+          setOnboardingStep('select');
+          showToast(`¡Bienvenido a La Cartera Fomo, ${membersMap[targetId]?.name}!`);
+        } else {
+          showToast('¡Perfil guardado!');
+        }
+      };
+
+      const handlePhotoUpload = async (e, targetIdOverride = null) => {
+        const file = e.target.files?.[0];
+        const targetId = targetIdOverride || currentMemberId;
+        if (!file || !targetId) return;
+        const compressed = await compressImage(file);
+        setProfiles((prev) => ({ ...prev, [targetId]: { ...(prev[targetId] || {}), photoUrl: compressed } }));
+        showToast('¡Foto actualizada!');
+      };
+
+      const copyToClipboard = (text, id) => {
+        if (!text) return;
+        navigator.clipboard?.writeText(text);
+        setCopiedId(id);
+        showToast('¡Copiado!');
+        setTimeout(() => setCopiedId(null), 2000);
+      };
+
+      if (!currentMemberId || !currentMember) {
+        return (
+          <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950 text-white px-4 py-6 flex flex-col justify-center">
+            {toastMessage && (
+              <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl shadow-xl bg-emerald-600 text-white text-sm font-medium flex items-center gap-2">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{toastMessage.msg}</span>
+              </div>
+            )}
+            <div className="max-w-lg mx-auto w-full space-y-5">
+              <div className="text-center space-y-2">
+                <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl mx-auto shadow-lg">🐮</div>
+                <h1 className="text-2xl font-black">La Cartera Fomo</h1>
+                <p className="text-xs text-emerald-200">Elige qué FOMO eres en este celular</p>
+              </div>
+
+              {onboardingStep === 'select' ? (
+                <div className="bg-white text-slate-900 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-black text-base">¿Qué FOMO eres?</h2>
+                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">22 FOMOs</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[56vh] overflow-y-auto">
+                    {membersList.map((m) => {
+                      const partner = m.partnerId ? membersMap[m.partnerId] : null;
+                      return (
+                        <button
+                          key={m.id}
+                          onClick={() => { setPendingMemberId(m.id); setOnboardingStep('setup'); }}
+                          className="flex items-center gap-2.5 p-2.5 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/60 transition text-left"
+                        >
+                          <MemberAvatar member={m} size="sm" />
+                          <div className="min-w-0">
+                            <p className="font-extrabold text-xs text-slate-900 truncate">{m.name}</p>
+                            {partner ? (
+                              <p className="text-[10px] text-rose-600 font-semibold truncate">♥ {partner.name}</p>
+                            ) : (
+                              <p className="text-[10px] text-slate-400 truncate">Sin pareja</p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                pendingMember && (
+                  <div className="bg-white text-slate-900 rounded-3xl p-5 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <button type="button" onClick={() => { setOnboardingStep('select'); setPendingMemberId(null); }} className="text-xs font-bold text-slate-500">← Volver</button>
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Configura tu perfil</span>
+                    </div>
+                    <div className="text-center">
+                      <div className="relative inline-block mx-auto">
+                        <MemberAvatar member={pendingMember} size="xl" showRing />
+                        <label htmlFor="onb-photo" className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer shadow-md">
+                          <Camera className="w-4 h-4" />
+                          <input id="onb-photo" type="file" accept="image/*" onChange={(e) => handlePhotoUpload(e, pendingMember.id)} className="hidden" />
+                        </label>
+                      </div>
+                      <h2 className="font-black text-xl mt-2">¡Hola, {pendingMember.name}!</h2>
+                    </div>
+                    <form onSubmit={(e) => handleSaveProfile(e, pendingMember.id, true)} className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Banco / App</label>
+                          <select value={editBank} onChange={(e) => setEditBank(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold">
+                            {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Número de cuenta</label>
+                          <input type="text" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} placeholder="300..." className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium" />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Pareja en el parche</label>
+                        <select value={editPartnerId} onChange={(e) => setEditPartnerId(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold">
+                          <option value="">Sin pareja</option>
+                          {membersList.filter((m) => m.id !== pendingMember.id).map((m) => (
+                            <option key={m.id} value={m.id}>♥ Pareja con {m.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl shadow-lg">
+                        Entrar como {pendingMember.name} →
+                      </button>
+                    </form>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
+          {toastMessage && (
+            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl shadow-xl bg-emerald-600 text-white text-sm font-medium flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>{toastMessage.msg}</span>
+            </div>
+          )}
+
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+            <div className="max-w-lg mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center text-xl shadow-md">🐮</div>
+                <div>
+                  <h1 className="font-extrabold text-base leading-tight text-slate-900">La Cartera Fomo</h1>
+                  <span className="text-[11px] text-emerald-700 font-semibold">22 FOMOs</span>
+                </div>
+              </div>
+              <button onClick={() => setActiveTab('perfil')} className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 pl-1.5 pr-3 py-1.5 rounded-full border border-slate-200">
+                <MemberAvatar member={currentMember} size="xs" />
+                <span className="text-xs font-bold text-slate-800">{currentMember.name}</span>
+              </button>
+            </div>
+
+            <div className="max-w-lg mx-auto px-4 pb-2.5 flex items-center gap-2">
+              <div className="relative flex-1">
+                <select value={selectedEventId} onChange={(e) => setSelectedEventId(e.target.value)} className="w-full appearance-none bg-emerald-50/90 border border-emerald-200 text-emerald-950 font-bold text-xs rounded-xl px-3.5 py-2 pr-8">
+                  {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.emoji || '🍻'} {ev.name}</option>)}
+                </select>
+                <ChevronDown className="w-4 h-4 text-emerald-700 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+              <button onClick={() => setShowNewEventModal(true)} className="bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Parche</span>
+              </button>
+            </div>
+          </header>
+
+          <main className="max-w-lg mx-auto px-4 pt-4">
+            {activeTab === 'gastos' && (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 rounded-3xl p-5 text-white shadow-lg">
+                  <p className="text-emerald-300 text-xs font-semibold uppercase">Total en {currentEvent.name}</p>
+                  <h2 className="text-3xl font-black mt-1">{formatCOP(totalEventSpent)}</h2>
+                  <div className="mt-4 flex gap-2.5">
+                    <button onClick={() => { setExpPaidBy(currentMemberId); setExpParticipants(membersList.map((m) => m.id)); setShowAddExpenseModal(true); }} className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
+                      <Plus className="w-5 h-5" />
+                      <span>Agregar Gasto</span>
+                    </button>
+                    <button onClick={() => setActiveTab('cuentas')} className="bg-white/15 hover:bg-white/25 text-white font-bold py-3 px-4 rounded-2xl text-xs">
+                      Ver Cuentas
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {eventExpenses.map((exp) => {
+                    const payer = membersMap[exp.paidBy];
+                    const partCount = exp.participants?.length || 0;
+                    return (
+                      <div key={exp.id} className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <MemberAvatar member={payer} size="md" />
+                            <div>
+                              <h4 className="font-bold text-slate-900 text-sm">{exp.description}</h4>
+                              <p className="text-xs text-slate-500">Pagó <span className="font-bold text-slate-700">{payer?.name}</span></p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-black text-base text-emerald-700 block">{formatCOP(exp.amount)}</span>
+                            <span className="text-[11px] text-slate-400">{partCount > 0 ? formatCOP(exp.amount / partCount) : formatCOP(0)} c/u</span>
+                          </div>
+                        </div>
+                        <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+                          <span className="text-[11px] text-slate-500 font-semibold">Participan: {partCount}/22</span>
+                          <button onClick={() => handleDeleteExpense(exp.id)} className="text-slate-400 hover:text-rose-600 p-1"><Trash2 className="w-4 h-4" /></button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'cuentas' && (
+              <div className="space-y-4">
+                <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-extrabold text-base">¿Quién le paga a quién?</h2>
+                      <p className="text-xs text-slate-500">Cobros individuales con prioridad entre parejas</p>
+                    </div>
+                    <button onClick={() => setShowPairsConfigModal(true)} className="p-2 bg-slate-100 rounded-xl"><Settings className="w-4 h-4" /></button>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-amber-700" />
+                      <span className="text-xs font-bold text-amber-950">Recordatorios cada 5 horas</span>
+                    </div>
+                    <button onClick={handleEnableNotifications} className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500 text-white">
+                      {notificationsEnabled ? 'Activas ✓' : 'Activar'}
+                    </button>
+                  </div>
+                </div>
+
+                {enrichedTransfers.map((tr) => {
+                  const debtor = membersMap[tr.from];
+                  const creditor = membersMap[tr.to];
+                  return (
+                    <div key={tr.id} className={`rounded-3xl p-4 border ${tr.isPaid ? 'bg-emerald-50/60 border-emerald-200 opacity-85' : 'bg-white border-slate-200 shadow-sm'}`}>
+                      {tr.isCouplePriority && (
+                        <div className="mb-2 inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
+                          <Heart className="w-3 h-3 fill-rose-600" />
+                          <span>Prioridad de pareja 💕</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <MemberAvatar member={debtor} size="md" />
+                          <div>
+                            <div className="flex items-center gap-1.5 font-extrabold text-sm">
+                              <span>{debtor?.name}</span>
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                              <span className="text-emerald-700">{creditor?.name}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-500">{creditor?.accountNumber ? `${creditor.bank}: ${creditor.accountNumber}` : 'Sin cuenta registrada'}</p>
+                          </div>
+                        </div>
+                        <span className={`font-black text-base ${tr.isPaid ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatCOP(tr.amount)}</span>
+                      </div>
+                      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        <button onClick={() => handleTogglePaid(tr)} className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold ${tr.isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                          {tr.isPaid ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                          <span>{tr.isPaid ? '¡Pagado!' : 'Marcar como pagado'}</span>
+                        </button>
+                        {!tr.isPaid && (
+                          <div className="flex items-center gap-1.5">
+                            <div className="bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              <span>{getReminderCountdown(tr.createdAt)}</span>
+                            </div>
+                            <button onClick={() => handleSendWhatsAppReminder(tr)} className="bg-[#25D366] text-white font-extrabold text-xs px-3 py-2 rounded-xl flex items-center gap-1">
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>Cobrar</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeTab === 'bancos' && (
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input type="text" value={bankSearch} onChange={(e) => setBankSearch(e.target.value)} placeholder="Buscar FOMO o banco..." className="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium" />
+                </div>
+                {membersList.filter((m) => m.name.toLowerCase().includes(bankSearch.toLowerCase()) || (m.bank || '').toLowerCase().includes(bankSearch.toLowerCase())).map((m) => (
+                  <div key={m.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <MemberAvatar member={m} size="md" />
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-sm truncate">{m.name}</p>
+                        {m.accountNumber ? (
+                          <div>
+                            <p className="text-xs font-bold text-emerald-700">{m.bank}</p>
+                            <p className="text-sm font-mono font-extrabold text-slate-800">{m.accountNumber}</p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-400 italic">Sin cuenta registrada</p>
+                        )}
+                      </div>
+                    </div>
+                    {m.accountNumber && (
+                      <button onClick={() => copyToClipboard(m.accountNumber, m.id)} className="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 flex items-center gap-1">
+                        {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedId === m.id ? 'Copiado' : 'Copiar'}</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'perfil' && (
+              <div className="space-y-4">
+                <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm text-center">
+                  <div className="relative inline-block mx-auto">
+                    <MemberAvatar member={currentMember} size="xl" showRing />
+                    <label htmlFor="prof-photo" className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer">
+                      <Camera className="w-4 h-4" />
+                      <input id="prof-photo" type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <h2 className="font-black text-xl mt-3">{currentMember.name}</h2>
+                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                    {currentMember.partnerId ? `♥ Pareja con ${membersMap[currentMember.partnerId]?.name}` : 'Sin pareja'}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 mt-4 text-left">
+                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3">
+                      <p className="text-[11px] font-bold text-rose-700">Debo en total</p>
+                      <p className="text-lg font-black text-rose-900">{formatCOP(personalSummary.totalIOwe)}</p>
+                    </div>
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                      <p className="text-[11px] font-bold text-emerald-700">Me deben en total</p>
+                      <p className="text-lg font-black text-emerald-900">{formatCOP(personalSummary.totalOwedToMe)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveProfile} className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3.5">
+                  <h3 className="font-extrabold text-sm">Editar mi perfil y cuenta</h3>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Banco</label>
+                    <select value={editBank} onChange={(e) => setEditBank(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
+                      {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Número de cuenta</label>
+                    <input type="text" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Pareja en el parche</label>
+                    <select value={editPartnerId} onChange={(e) => setEditPartnerId(e.target.value)} className="w-full bg-rose-50/60 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
+                      <option value="">Sin pareja</option>
+                      {membersList.filter((m) => m.id !== currentMember.id).map((m) => (
+                        <option key={m.id} value={m.id}>♥ Pareja con {m.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="submit" className="w-full bg-slate-900 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl">
+                    Guardar cambios
+                  </button>
+                </form>
+              </div>
+            )}
+          </main>
+
+          <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 shadow-lg">
+            <div className="max-w-lg mx-auto grid grid-cols-4 gap-1">
+              <button onClick={() => setActiveTab('gastos')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'gastos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+                <Receipt className="w-5 h-5 mb-0.5" />
+                <span className="text-[11px]">La Vaca</span>
+              </button>
+              <button onClick={() => setActiveTab('cuentas')} className={`relative flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'cuentas' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+                <Wallet className="w-5 h-5 mb-0.5" />
+                <span className="text-[11px]">Cuentas</span>
+              </button>
+              <button onClick={() => setActiveTab('bancos')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'bancos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+                <CreditCard className="w-5 h-5 mb-0.5" />
+                <span className="text-[11px]">Bancos</span>
+              </button>
+              <button onClick={() => setActiveTab('perfil')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'perfil' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+                <User className="w-5 h-5 mb-0.5" />
+                <span className="text-[11px]">Mi Perfil</span>
+              </button>
+            </div>
+          </nav>
+
+          {showAddExpenseModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <h3 className="font-black text-lg">Agregar Gasto</h3>
+                  <button onClick={() => setShowAddExpenseModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                </div>
+                <form onSubmit={handleAddExpense} className="space-y-4 mt-4">
+                  <input type="text" required value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="¿Qué se pagó? (Ej: Polas, Asado)" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input type="number" required min="100" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Valor (COP)" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-black" />
+                    <select value={expPaidBy} onChange={(e) => setExpPaidBy(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-bold">
+                      {membersList.map((m) => <option key={m.id} value={m.id}>Pagó: {m.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto p-1 bg-slate-50 rounded-2xl border border-slate-200">
+                    {membersList.map((m) => {
+                      const selected = expParticipants.includes(m.id);
+                      return (
+                        <button key={m.id} type="button" onClick={() => setExpParticipants((prev) => prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id])} className={`px-2.5 py-2 rounded-xl text-xs font-bold truncate ${selected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                          {m.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button type="submit" className="w-full bg-emerald-600 text-white font-black py-3.5 rounded-2xl shadow-lg">Guardar Gasto</button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {showNewEventModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <h3 className="font-black text-lg">Nuevo Parche</h3>
+                  <button onClick={() => setShowNewEventModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                </div>
+                <form onSubmit={handleCreateEvent} className="space-y-4 mt-4">
+                  <input type="text" required value={newEventName} onChange={(e) => setNewEventName(e.target.value)} placeholder="Nombre del parche" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold" />
+                  <button type="submit" className="w-full bg-slate-900 text-white font-black py-3 rounded-2xl">Crear Parche</button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {showPairsConfigModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-md rounded-3xl p-5 max-h-[80vh] overflow-y-auto shadow-2xl space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <h3 className="font-black text-base">Prioridad de Parejas</h3>
+                  <button onClick={() => setShowPairsConfigModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                </div>
+                {allDynamicPairs.map(([idA, idB]) => {
+                  const key = [idA, idB].sort().join('-');
+                  const isActive = !(appSettings.disabledPairs || []).includes(key);
+                  return (
+                    <div key={key} onClick={() => {
+                      const curr = appSettings.disabledPairs || [];
+                      const nextDisabled = isActive ? [...curr, key] : curr.filter((k) => k !== key);
+                      setAppSettings((prev) => ({ ...prev, disabledPairs: nextDisabled }));
+                    }} className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer ${isActive ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-slate-200 opacity-60'}`}>
+                      <span className="font-extrabold text-sm">{membersMap[idA]?.name} & {membersMap[idB]?.name}</span>
+                      <span className="text-xs font-bold">{isActive ? 'Activa' : 'Pausada'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

@@ -1,4 +1,16 @@
-<link id="pwa-icon" rel="icon" type="image/png" href="" />
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cartera Fomo" />
+  <title>La Cartera Fomo</title>
+
+  <!-- Ícono de La Cartera Fomo para pestaña y app instalable -->
+  <link id="pwa-icon" rel="icon" type="image/png" href="" />
   <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="pwa-manifest" rel="manifest" href="" />
   <script>
@@ -44,12 +56,14 @@
         name: 'La Cartera Fomo',
         short_name: 'Cartera Fomo',
         start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#0f172a',
         theme_color: '#059669',
         icons: [
-          { src: pngDataUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-          { src: pngDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          { src: pngDataUrl, sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: pngDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: pngDataUrl, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       };
       const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
@@ -57,6 +71,7 @@
       if (manifestEl) manifestEl.setAttribute('href', URL.createObjectURL(blob));
     })();
   </script>
+
   <!-- Tailwind CSS para estilos móviles modernos -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- React 18 y ReactDOM desde CDN -->
@@ -69,10 +84,8 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    // Extraemos los hooks necesarios de React global
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // Iconos SVG simples y autocontenidos para evitar dependencias externas rotas
     const Icon = ({ path, className = "w-5 h-5" }) => (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d={path} />
@@ -90,7 +103,6 @@
     const Bell = ({ className }) => <Icon className={className} path="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" />;
     const Clock = ({ className }) => <Icon className={className} path="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2" />;
     const Heart = ({ className }) => <Icon className={className} path="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />;
-    const Share2 = ({ className }) => <Icon className={className} path="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />;
     const Trash2 = ({ className }) => <Icon className={className} path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />;
     const Camera = ({ className }) => <Icon className={className} path="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />;
     const Search = ({ className }) => <Icon className={className} path="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35" />;
@@ -100,12 +112,8 @@
     const ChevronDown = ({ className }) => <Icon className={className} path="m6 9 6 6 6-6" />;
     const MessageCircle = ({ className }) => <Icon className={className} path="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />;
     const Receipt = ({ className }) => <Icon className={className} path="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z" />;
-    const ShieldCheck = ({ className }) => <Icon className={className} path="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />;
     const X = ({ className }) => <Icon className={className} path="M18 6 6 18M6 6l12 12" />;
 
-    // ============================================================================
-    // DATOS PRE-CARGADOS DE LOS 22 INTEGRANTES Y LAS 8 PAREJAS DEL PARCHE
-    // ============================================================================
     const INITIAL_MEMBERS = [
       { id: 'aleja', name: 'Aleja', defaultPartnerId: 'migue', color: 'from-pink-500 to-rose-500', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
       { id: 'migue', name: 'Migue', defaultPartnerId: 'aleja', color: 'from-blue-600 to-indigo-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },

@@ -84,14 +84,38 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <!-- Babel para compilar JSX directamente en el navegador -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Firebase en la ventana global para sincronizar parches, gastos y cuentas en vivo -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, addDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__FOMO_FIREBASE__ = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged,
+      getFirestore,
+      doc,
+      setDoc,
+      addDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    };
+    window.dispatchEvent(new Event('fomo-firebase-ready'));
+  </script>
 </head>
 <body class="bg-slate-50 text-slate-900">
   <div id="root"></div>
 
   <script type="text/babel">
+    // Extraemos hooks de React global
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // Componente base para íconos vectoriales limpios
+    // Componente base de íconos SVG
     const Icon = ({ path, className = "w-5 h-5" }) => (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <path d={path} />
@@ -109,6 +133,7 @@
     const Bell = ({ className }) => <Icon className={className} path="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" />;
     const Clock = ({ className }) => <Icon className={className} path="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2" />;
     const Heart = ({ className }) => <Icon className={className} path="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />;
+    const Share2 = ({ className }) => <Icon className={className} path="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" />;
     const Trash2 = ({ className }) => <Icon className={className} path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />;
     const Camera = ({ className }) => <Icon className={className} path="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />;
     const Search = ({ className }) => <Icon className={className} path="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35" />;
@@ -118,9 +143,12 @@
     const ChevronDown = ({ className }) => <Icon className={className} path="m6 9 6 6 6-6" />;
     const MessageCircle = ({ className }) => <Icon className={className} path="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />;
     const Receipt = ({ className }) => <Icon className={className} path="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z" />;
+    const ShieldCheck = ({ className }) => <Icon className={className} path="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />;
     const X = ({ className }) => <Icon className={className} path="M18 6 6 18M6 6l12 12" />;
 
-    // Lista base de integrantes (incluyendo a Cami y Valen como pareja)
+    // ============================================================================
+    // INTEGRANTES Y PAREJAS DEL PARCHE (INCLUYENDO CAMI Y VALEN)
+    // ============================================================================
     const INITIAL_MEMBERS = [
       { id: 'aleja', name: 'Aleja', defaultPartnerId: 'migue', color: 'from-pink-500 to-rose-500', bank: 'Nequi', accountType: 'Ahorros / Celular', accountNumber: '', breB: '' },
       { id: 'migue', name: 'Migue', defaultPartnerId: 'aleja', color: 'from-blue-600 to-indigo-600', bank: 'Bancolombia', accountType: 'Ahorros', accountNumber: '', breB: '' },
@@ -153,37 +181,44 @@
       'Banco de Bogotá', 'Lulo Bank', 'Ualá', 'BBVA', 'Efectivo / Otro'
     ];
 
+    // Formateo en pesos colombianos
     const formatCOP = (amount) => '$ ' + Math.round(Number(amount) || 0).toLocaleString('es-CO');
 
+    // Iniciales del avatar
     const getInitials = (name) => {
       if (!name) return '?';
       const parts = name.trim().split(' ');
       return parts.length > 1 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
     };
 
+    // Compresión de foto de perfil a base64 liviano
     const compressImage = (file, maxWidth = 220, quality = 0.72) => {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-          const img = new Image();
-          img.src = event.target.result;
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const scale = Math.min(1, maxWidth / img.width);
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+        try {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const scale = Math.min(1, maxWidth / img.width);
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
           };
-          img.onerror = reject;
-        };
-        reader.onerror = reject;
+          reader.onerror = reject;
+        } catch (err) {
+          reject(err);
+        }
       });
     };
 
-    // Calcula saldos netos individuales y transferencias priorizando cruces entre parejas
+    // Cálculo de balances individuales y prioridad entre parejas
     function calculateSmartSettlement(expenses, membersMap, activePairs, useCoupleCrossings) {
       const netBalances = {};
       Object.keys(membersMap).forEach((id) => { netBalances[id] = 0; });
@@ -256,6 +291,7 @@
       return { netBalances, transfers };
     }
 
+    // Avatar circular con foto o iniciales
     const MemberAvatar = ({ member, size = 'md', showRing = false }) => {
       const sizeClasses = {
         xs: 'w-6 h-6 text-[10px]',
@@ -288,6 +324,12 @@
 
       const saved = useMemo(() => loadSavedState(), []);
 
+      // Estados para sincronización en vivo con Firebase si está configurado en el entorno
+      const [cloudReady, setCloudReady] = useState(false);
+      const [cloudDb, setCloudDb] = useState(null);
+      const [cloudUser, setCloudUser] = useState(null);
+      const [cloudAppId, setCloudAppId] = useState('la-cartera-fomo-parche');
+
       const [currentMemberId, setCurrentMemberId] = useState(saved?.currentMemberId || null);
       const [onboardingStep, setOnboardingStep] = useState('select');
       const [pendingMemberId, setPendingMemberId] = useState(null);
@@ -300,6 +342,161 @@
       const [settlementChecks, setSettlementChecks] = useState(saved?.settlementChecks || {});
       const [appSettings, setAppSettings] = useState(saved?.appSettings || { useCoupleCrossings: true, disabledPairs: [] });
 
+      // Conexión opcional con Firebase cuando el entorno inyecta __firebase_config
+      useEffect(() => {
+        let unsubAuth = null;
+        let cancelled = false;
+
+        const initCloud = async () => {
+          const fb = window.__FOMO_FIREBASE__;
+          if (!fb || typeof __firebase_config === 'undefined' || !__firebase_config) {
+            return;
+          }
+          try {
+            const parsedConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            if (!parsedConfig?.apiKey) return;
+
+            const appInstance = fb.initializeApp(parsedConfig);
+            const authInstance = fb.getAuth(appInstance);
+            const dbInstance = fb.getFirestore(appInstance);
+            const resolvedAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'la-cartera-fomo-parche';
+
+            if (cancelled) return;
+            setCloudAppId(resolvedAppId);
+            setCloudDb(dbInstance);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await fb.signInWithCustomToken(authInstance, __initial_auth_token);
+            } else {
+              await fb.signInAnonymously(authInstance);
+            }
+
+            unsubAuth = fb.onAuthStateChanged(authInstance, (u) => {
+              if (!cancelled) {
+                setCloudUser(u);
+                setCloudReady(Boolean(u));
+              }
+            });
+          } catch (err) {
+            console.error('Error conectando sincronización en vivo:', err);
+          }
+        };
+
+        initCloud();
+        window.addEventListener('fomo-firebase-ready', initCloud);
+
+        return () => {
+          cancelled = true;
+          window.removeEventListener('fomo-firebase-ready', initCloud);
+          if (typeof unsubAuth === 'function') unsubAuth();
+        };
+      }, []);
+
+      // Escucha en tiempo real cuando Firebase está activo
+      useEffect(() => {
+        const fb = window.__FOMO_FIREBASE__;
+        if (!cloudReady || !cloudDb || !cloudUser || !fb) return;
+
+        const handleSyncError = (label) => (err) => {
+          console.error(`Error en suscripción en vivo (${label}):`, err);
+        };
+
+        const deviceDocRef = fb.doc(cloudDb, 'artifacts', cloudAppId, 'users', cloudUser.uid, 'device_session', 'fomo_identity');
+        const unsubDevice = fb.onSnapshot(
+          deviceDocRef,
+          (snap) => {
+            if (snap.exists() && snap.data()?.memberId) {
+              setCurrentMemberId(snap.data().memberId);
+            }
+          },
+          handleSyncError('device')
+        );
+
+        const profilesCol = fb.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_profiles');
+        const unsubProfiles = fb.onSnapshot(
+          profilesCol,
+          (snap) => {
+            const nextProfiles = {};
+            snap.forEach((d) => { nextProfiles[d.id] = d.data(); });
+            setProfiles(nextProfiles);
+          },
+          handleSyncError('profiles')
+        );
+
+        const eventsCol = fb.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_events');
+        const unsubEvents = fb.onSnapshot(
+          eventsCol,
+          (snap) => {
+            const list = [];
+            const nextGuests = {};
+            snap.forEach((d) => {
+              const data = d.data();
+              list.push({ id: d.id, ...data });
+              if (Array.isArray(data.externalGuests)) {
+                nextGuests[d.id] = data.externalGuests;
+              }
+            });
+            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            setGuestsByEvent(nextGuests);
+
+            if (list.length === 0) {
+              fb.setDoc(
+                fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_events', 'parche-general'),
+                { name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now(), externalGuests: [] }
+              ).catch(handleSyncError('defaultEvent'));
+            } else {
+              setEvents(list);
+              setSelectedEventId((prev) => (list.some((ev) => ev.id === prev) ? prev : list[0].id));
+            }
+          },
+          handleSyncError('events')
+        );
+
+        const expensesCol = fb.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_expenses');
+        const unsubExpenses = fb.onSnapshot(
+          expensesCol,
+          (snap) => {
+            const list = [];
+            snap.forEach((d) => { list.push({ id: d.id, ...d.data() }); });
+            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            setExpenses(list);
+          },
+          handleSyncError('expenses')
+        );
+
+        const settlementsCol = fb.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_settlements');
+        const unsubSettlements = fb.onSnapshot(
+          settlementsCol,
+          (snap) => {
+            const map = {};
+            snap.forEach((d) => { map[d.id] = d.data(); });
+            setSettlementChecks(map);
+          },
+          handleSyncError('settlements')
+        );
+
+        const configDocRef = fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_config', 'general');
+        const unsubConfig = fb.onSnapshot(
+          configDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              setAppSettings((prev) => ({ ...prev, ...snap.data() }));
+            }
+          },
+          handleSyncError('config')
+        );
+
+        return () => {
+          unsubDevice();
+          unsubProfiles();
+          unsubEvents();
+          unsubExpenses();
+          unsubSettlements();
+          unsubConfig();
+        };
+      }, [cloudReady, cloudDb, cloudUser, cloudAppId]);
+
+      // Persistencia local de respaldo
       useEffect(() => {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -385,7 +582,10 @@
         setEditPartnerId(target.partnerId || '');
       }, [currentMemberId, pendingMemberId, profiles]);
 
-      const currentEvent = useMemo(() => events.find((e) => e.id === selectedEventId) || events[0] || { id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() }, [events, selectedEventId]);
+      const currentEvent = useMemo(
+        () => events.find((e) => e.id === selectedEventId) || events[0] || { id: 'parche-general', name: 'Parche Fomo', emoji: '🍻', createdAt: Date.now() },
+        [events, selectedEventId]
+      );
       const eventGuests = useMemo(() => guestsByEvent[selectedEventId] || [], [guestsByEvent, selectedEventId]);
 
       const activePeopleList = useMemo(() => {
@@ -410,8 +610,14 @@
         return map;
       }, [membersMap, activePeopleList]);
 
-      const eventExpenses = useMemo(() => expenses.filter((exp) => (exp.eventId || 'parche-general') === selectedEventId), [expenses, selectedEventId]);
-      const totalEventSpent = useMemo(() => eventExpenses.reduce((acc, item) => acc + (Number(item.amount) || 0), 0), [eventExpenses]);
+      const eventExpenses = useMemo(
+        () => expenses.filter((exp) => (exp.eventId || 'parche-general') === selectedEventId),
+        [expenses, selectedEventId]
+      );
+      const totalEventSpent = useMemo(
+        () => eventExpenses.reduce((acc, item) => acc + (Number(item.amount) || 0), 0),
+        [eventExpenses]
+      );
 
       const settlementResult = useMemo(() => {
         const activePairsList = allDynamicPairs.filter((pair) => !(appSettings.disabledPairs || []).includes(pair.slice().sort().join('-')));
@@ -478,18 +684,39 @@
         }
       };
 
-      const handleCreateEvent = (e) => {
+      const handleCreateEvent = async (e) => {
         e.preventDefault();
         if (!newEventName.trim()) return;
         const slug = `${newEventName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString().slice(-4)}`;
-        setEvents((prev) => [{ id: slug, name: newEventName.trim(), emoji: newEventEmoji || '🍻', createdAt: Date.now() }, ...prev]);
+        const eventData = {
+          name: newEventName.trim(),
+          emoji: newEventEmoji || '🍻',
+          createdAt: Date.now(),
+          createdBy: currentMemberId,
+          externalGuests: []
+        };
+
+        setEvents((prev) => [{ id: slug, ...eventData }, ...prev]);
         setSelectedEventId(slug);
         setNewEventName('');
         setShowNewEventModal(false);
-        showToast(`¡Parche "${newEventName.trim()}" creado!`);
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_events', slug),
+              eventData
+            );
+          } catch (err) {
+            console.error('Error publicando parche:', err);
+          }
+        }
+
+        showToast(`¡Parche "${eventData.name}" creado!`);
       };
 
-      const handleAddExternalGuest = (e) => {
+      const handleAddExternalGuest = async (e) => {
         e.preventDefault();
         if (!guestName.trim()) return;
         const newGuest = {
@@ -498,55 +725,139 @@
           bank: guestBank,
           accountNumber: guestAccount.trim()
         };
+        const nextGuests = [...eventGuests, newGuest];
         setGuestsByEvent((prev) => ({
           ...prev,
-          [selectedEventId]: [...(prev[selectedEventId] || []), newGuest]
+          [selectedEventId]: nextGuests
         }));
         setExpParticipants((prev) => [...prev, newGuest.id]);
         setGuestName('');
         setGuestAccount('');
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_events', selectedEventId),
+              { externalGuests: nextGuests },
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Error guardando invitado externo:', err);
+          }
+        }
+
         showToast(`¡${newGuest.name} agregado al parche!`);
       };
 
-      const handleRemoveExternalGuest = (guestId) => {
+      const handleRemoveExternalGuest = async (guestId) => {
+        const nextGuests = eventGuests.filter((g) => g.id !== guestId);
         setGuestsByEvent((prev) => ({
           ...prev,
-          [selectedEventId]: (prev[selectedEventId] || []).filter((g) => g.id !== guestId)
+          [selectedEventId]: nextGuests
         }));
         setExpParticipants((prev) => prev.filter((id) => id !== guestId));
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_events', selectedEventId),
+              { externalGuests: nextGuests },
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Error quitando invitado externo:', err);
+          }
+        }
+
         showToast('Invitado externo quitado del parche.');
       };
 
-      const handleAddExpense = (e) => {
+      const handleAddExpense = async (e) => {
         e.preventDefault();
         const cleanAmount = Number(String(expAmount).replace(/\D/g, ''));
         if (!expDesc.trim() || cleanAmount <= 0 || expParticipants.length === 0) return;
-        setExpenses((prev) => [{
-          id: `exp_${Date.now()}`,
+
+        const payload = {
           eventId: selectedEventId,
           description: expDesc.trim(),
           amount: cleanAmount,
           paidBy: expPaidBy,
           participants: expParticipants,
-          createdAt: Date.now()
-        }, ...prev]);
+          createdAt: Date.now(),
+          createdByMemberId: currentMemberId
+        };
+
+        const tempId = `local_${Date.now()}`;
+        setExpenses((prev) => [{ id: tempId, ...payload }, ...prev]);
         setExpDesc('');
         setExpAmount('');
         setShowAddExpenseModal(false);
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            const docRef = await fb.addDoc(
+              fb.collection(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_expenses'),
+              payload
+            );
+            setExpenses((prev) => prev.map((item) => (item.id === tempId ? { id: docRef.id, ...payload } : item)));
+          } catch (err) {
+            console.error('Error guardando gasto:', err);
+          }
+        }
+
         showToast('¡Gasto agregado!');
       };
 
-      const handleDeleteExpense = (id) => {
+      const handleDeleteExpense = async (id) => {
         setExpenses((prev) => prev.filter((item) => item.id !== id));
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb && !String(id).startsWith('local_')) {
+          try {
+            await fb.deleteDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_expenses', id)
+            );
+          } catch (err) {
+            console.error('Error eliminando gasto:', err);
+          }
+        }
+
         showToast('Gasto eliminado.');
       };
 
-      const handleTogglePaid = (tr) => {
+      const handleTogglePaid = async (tr) => {
         const nextPaid = !tr.isPaid;
+        const checkPayload = {
+          eventId: selectedEventId,
+          from: tr.from,
+          to: tr.to,
+          amount: tr.amount,
+          paid: nextPaid,
+          paidAt: nextPaid ? Date.now() : null,
+          createdAt: tr.createdAt || Date.now()
+        };
+
         setSettlementChecks((prev) => ({
           ...prev,
-          [tr.checkDocId]: { paid: nextPaid, createdAt: tr.createdAt || Date.now() }
+          [tr.checkDocId]: checkPayload
         }));
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_settlements', tr.checkDocId),
+              checkPayload,
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Error actualizando pago:', err);
+          }
+        }
+
         showToast(nextPaid ? '¡Pago verificado!' : 'Marcado como pendiente.');
       };
 
@@ -561,24 +872,26 @@
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
       };
 
-      const handleSaveProfile = (e, targetIdOverride = null, closeOnboarding = false) => {
+      const handleSaveProfile = async (e, targetIdOverride = null, closeOnboarding = false) => {
         if (e) e.preventDefault();
         const targetId = targetIdOverride || currentMemberId;
         if (!targetId) return;
         const previousPartnerId = membersMap[targetId]?.partnerId || null;
         const nextPartnerId = editPartnerId || null;
 
+        const targetProfileData = {
+          bank: editBank,
+          accountType: editAccountType,
+          accountNumber: editAccountNumber.trim(),
+          breB: editBreB.trim(),
+          partnerId: nextPartnerId,
+          updatedAt: Date.now()
+        };
+
         setProfiles((prev) => {
           const updated = {
             ...prev,
-            [targetId]: {
-              ...(prev[targetId] || {}),
-              bank: editBank,
-              accountType: editAccountType,
-              accountNumber: editAccountNumber.trim(),
-              breB: editBreB.trim(),
-              partnerId: nextPartnerId
-            }
+            [targetId]: { ...(prev[targetId] || {}), ...targetProfileData }
           };
           if (previousPartnerId && previousPartnerId !== nextPartnerId) {
             updated[previousPartnerId] = { ...(updated[previousPartnerId] || {}), partnerId: null };
@@ -588,6 +901,40 @@
           }
           return updated;
         });
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_profiles', targetId),
+              targetProfileData,
+              { merge: true }
+            );
+            if (previousPartnerId && previousPartnerId !== nextPartnerId) {
+              await fb.setDoc(
+                fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_profiles', previousPartnerId),
+                { partnerId: null },
+                { merge: true }
+              );
+            }
+            if (nextPartnerId) {
+              await fb.setDoc(
+                fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_profiles', nextPartnerId),
+                { partnerId: targetId },
+                { merge: true }
+              );
+            }
+            if (closeOnboarding) {
+              await fb.setDoc(
+                fb.doc(cloudDb, 'artifacts', cloudAppId, 'users', cloudUser.uid, 'device_session', 'fomo_identity'),
+                { memberId: targetId, lockedAt: Date.now() },
+                { merge: true }
+              );
+            }
+          } catch (err) {
+            console.error('Error guardando perfil:', err);
+          }
+        }
 
         if (closeOnboarding) {
           setCurrentMemberId(targetId);
@@ -605,102 +952,222 @@
         if (!file || !targetId) return;
         const compressed = await compressImage(file);
         setProfiles((prev) => ({ ...prev, [targetId]: { ...(prev[targetId] || {}), photoUrl: compressed } }));
+
+        const fb = window.__FOMO_FIREBASE__;
+        if (cloudReady && cloudDb && cloudUser && fb) {
+          try {
+            await fb.setDoc(
+              fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_profiles', targetId),
+              { photoUrl: compressed },
+              { merge: true }
+            );
+          } catch (err) {
+            console.error('Error subiendo foto:', err);
+          }
+        }
+
         showToast('¡Foto actualizada!');
       };
 
       const copyToClipboard = (text, id) => {
         if (!text) return;
-        navigator.clipboard?.writeText(text);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+        } catch {
+          // Ignorar restricciones de portapapeles en iframe
+        }
         setCopiedId(id);
         showToast('¡Copiado!');
         setTimeout(() => setCopiedId(null), 2000);
       };
 
+      const handleShareWhatsApp = () => {
+        const url = window.location.href;
+        const msg = `🐮 *La Cartera Fomo* 🍻\nEntra desde tu celular, elige qué FOMO eres y registramos los gastos y cuentas del parche:\n👉 ${url}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      };
+
+      // Pantalla inicial para elegir FOMO
       if (!currentMemberId || !currentMember) {
         return (
-          <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950 text-white px-4 py-6 flex flex-col justify-center">
+          <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-900 to-emerald-950 text-white px-4 py-6 flex flex-col justify-between">
             {toastMessage && (
-              <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl shadow-xl bg-emerald-600 text-white text-sm font-medium flex items-center gap-2">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>{toastMessage.msg}</span>
+              <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
+                <div className="px-4 py-3 rounded-2xl shadow-xl bg-emerald-600 text-white text-sm font-medium flex items-center gap-2.5">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{toastMessage.msg}</span>
+                </div>
               </div>
             )}
+
             <div className="max-w-lg mx-auto w-full space-y-5">
-              <div className="text-center space-y-2">
-                <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl mx-auto shadow-lg">🐮</div>
-                <h1 className="text-2xl font-black">La Cartera Fomo</h1>
-                <p className="text-xs text-emerald-200">Elige qué FOMO eres en este celular</p>
+              <div className="text-center space-y-2 pt-2">
+                <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center text-3xl mx-auto shadow-lg shadow-emerald-500/20">
+                  🐮
+                </div>
+                <h1 className="text-2xl font-black tracking-tight">La Cartera Fomo</h1>
+                <p className="text-xs text-emerald-200/90 max-w-xs mx-auto leading-relaxed">
+                  Elige tu perfil en este celular para dejar tu cuenta y pareja listas.
+                </p>
               </div>
 
               {onboardingStep === 'select' ? (
                 <div className="bg-white text-slate-900 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-black text-base">¿Qué FOMO eres?</h2>
-                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">{membersList.length} FOMOs</span>
+                    <div>
+                      <h2 className="font-black text-base text-slate-900">¿Qué FOMO eres?</h2>
+                      <p className="text-xs text-slate-500">Elige tu nombre en la lista</p>
+                    </div>
+                    <span className="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">
+                      {membersList.length} FOMOs
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[56vh] overflow-y-auto">
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[54vh] overflow-y-auto pr-0.5">
                     {membersList.map((m) => {
                       const partner = m.partnerId ? membersMap[m.partnerId] : null;
                       return (
                         <button
                           key={m.id}
-                          onClick={() => { setPendingMemberId(m.id); setOnboardingStep('setup'); }}
-                          className="flex items-center gap-2.5 p-2.5 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/60 transition text-left"
+                          onClick={() => {
+                            setPendingMemberId(m.id);
+                            setOnboardingStep('setup');
+                          }}
+                          className="flex items-center gap-2.5 p-2.5 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/60 active:scale-95 transition text-left"
                         >
                           <MemberAvatar member={m} size="sm" />
                           <div className="min-w-0">
                             <p className="font-extrabold text-xs text-slate-900 truncate">{m.name}</p>
                             {partner ? (
-                              <p className="text-[10px] text-rose-600 font-semibold truncate">♥ {partner.name}</p>
+                              <p className="text-[10px] text-rose-600 font-semibold truncate">
+                                ♥ {partner.name}
+                              </p>
                             ) : (
-                              <p className="text-[10px] text-slate-400 truncate">Sin pareja</p>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                Sin pareja
+                              </p>
                             )}
                           </div>
                         </button>
                       );
                     })}
                   </div>
+
+                  <button
+                    onClick={handleShareWhatsApp}
+                    className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs py-3 rounded-2xl flex items-center justify-center gap-2 shadow-md transition"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Enviar link al grupo de WhatsApp</span>
+                  </button>
                 </div>
               ) : (
                 pendingMember && (
                   <div className="bg-white text-slate-900 rounded-3xl p-5 shadow-2xl space-y-4">
                     <div className="flex items-center justify-between">
-                      <button type="button" onClick={() => { setOnboardingStep('select'); setPendingMemberId(null); }} className="text-xs font-bold text-slate-500">← Volver</button>
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">Configura tu perfil</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOnboardingStep('select');
+                          setPendingMemberId(null);
+                        }}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                      >
+                        ← Volver
+                      </button>
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                        Configura tu perfil
+                      </span>
                     </div>
+
                     <div className="text-center">
                       <div className="relative inline-block mx-auto">
                         <MemberAvatar member={pendingMember} size="xl" showRing />
-                        <label htmlFor="onb-photo" className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer shadow-md">
+                        <label
+                          htmlFor="onboarding-photo-upload"
+                          className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer shadow-md hover:bg-emerald-600 transition"
+                        >
                           <Camera className="w-4 h-4" />
-                          <input id="onb-photo" type="file" accept="image/*" onChange={(e) => handlePhotoUpload(e, pendingMember.id)} className="hidden" />
+                          <input
+                            id="onboarding-photo-upload"
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handlePhotoUpload(e, pendingMember.id)}
+                            className="hidden"
+                          />
                         </label>
                       </div>
-                      <h2 className="font-black text-xl mt-2">¡Hola, {pendingMember.name}!</h2>
+                      <h2 className="font-black text-xl text-slate-900 mt-2">¡Hola, {pendingMember.name}!</h2>
+                      <p className="text-xs text-slate-500">
+                        Agrega tu cuenta o llave para cuando te toque cobrar
+                      </p>
                     </div>
+
                     <form onSubmit={(e) => handleSaveProfile(e, pendingMember.id, true)} className="space-y-3">
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-[11px] font-bold text-slate-700 mb-1">Banco / App</label>
-                          <select value={editBank} onChange={(e) => setEditBank(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold">
-                            {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
+                          <select
+                            value={editBank}
+                            onChange={(e) => setEditBank(e.target.value)}
+                            className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          >
+                            {BANKS_COLOMBIA.map((b) => (
+                              <option key={b} value={b}>{b}</option>
+                            ))}
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Número de cuenta</label>
-                          <input type="text" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} placeholder="300..." className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium" />
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1">Número / Celular</label>
+                          <input
+                            type="text"
+                            value={editAccountNumber}
+                            onChange={(e) => setEditAccountNumber(e.target.value)}
+                            placeholder="Ej: 3001234567"
+                            className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
                         </div>
                       </div>
+
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Pareja en el parche</label>
-                        <select value={editPartnerId} onChange={(e) => setEditPartnerId(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Pareja en el parche (Opcional)
+                        </label>
+                        <select
+                          value={editPartnerId}
+                          onChange={(e) => setEditPartnerId(e.target.value)}
+                          className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        >
                           <option value="">Sin pareja</option>
-                          {membersList.filter((m) => m.id !== pendingMember.id).map((m) => (
-                            <option key={m.id} value={m.id}>♥ Pareja con {m.name}</option>
-                          ))}
+                          {membersList
+                            .filter((m) => m.id !== pendingMember.id)
+                            .map((m) => (
+                              <option key={m.id} value={m.id}>
+                                ♥ Pareja con {m.name}
+                              </option>
+                            ))}
                         </select>
                       </div>
-                      <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl shadow-lg">
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Llave Bre-B (Opcional)
+                        </label>
+                        <input
+                          type="text"
+                          value={editBreB}
+                          onChange={(e) => setEditBreB(e.target.value)}
+                          placeholder="Ej: @usuario o celular"
+                          className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl shadow-lg active:scale-95 transition"
+                      >
                         Entrar como {pendingMember.name} →
                       </button>
                     </form>
@@ -712,90 +1179,253 @@
         );
       }
 
+      // Vista principal de la aplicación
       return (
         <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
           {toastMessage && (
-            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl shadow-xl bg-emerald-600 text-white text-sm font-medium flex items-center gap-2">
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>{toastMessage.msg}</span>
+            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
+              <div
+                className={`px-4 py-3 rounded-2xl shadow-xl text-white text-sm font-medium flex items-center gap-2.5 ${
+                  toastMessage.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{toastMessage.msg}</span>
+              </div>
             </div>
           )}
 
+          {/* Cabecera superior fija */}
           <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
             <div className="max-w-lg mx-auto px-4 pt-3 pb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center text-xl shadow-md">🐮</div>
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center text-xl shadow-md">
+                  🐮
+                </div>
                 <div>
-                  <h1 className="font-extrabold text-base leading-tight text-slate-900">La Cartera Fomo</h1>
-                  <span className="text-[11px] text-emerald-700 font-semibold">{membersList.length} FOMOs</span>
+                  <h1 className="font-extrabold text-base leading-tight text-slate-900 tracking-tight">
+                    La Cartera Fomo
+                  </h1>
+                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{membersList.length} FOMOs • {cloudReady ? 'En vivo' : 'Listo'}</span>
+                  </div>
                 </div>
               </div>
-              <button onClick={() => setActiveTab('perfil')} className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 pl-1.5 pr-3 py-1.5 rounded-full border border-slate-200">
-                <MemberAvatar member={currentMember} size="xs" />
-                <span className="text-xs font-bold text-slate-800">{currentMember.name}</span>
-              </button>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={handleShareWhatsApp}
+                  className="p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-full border border-emerald-200 transition active:scale-95"
+                  title="Invitar por WhatsApp"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('perfil')}
+                  className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-all pl-1.5 pr-3 py-1.5 rounded-full border border-slate-200"
+                >
+                  <MemberAvatar member={currentMember} size="xs" />
+                  <span className="text-xs font-bold text-slate-800 max-w-[90px] truncate">
+                    {currentMember.name}
+                  </span>
+                </button>
+              </div>
             </div>
 
+            {/* Selector de parche + botón nuevo parche + botón gente externa */}
             <div className="max-w-lg mx-auto px-4 pb-2.5 flex items-center gap-2">
               <div className="relative flex-1">
-                <select value={selectedEventId} onChange={(e) => setSelectedEventId(e.target.value)} className="w-full appearance-none bg-emerald-50/90 border border-emerald-200 text-emerald-950 font-bold text-xs rounded-xl px-3.5 py-2 pr-8">
-                  {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.emoji || '🍻'} {ev.name}</option>)}
+                <select
+                  value={selectedEventId}
+                  onChange={(e) => setSelectedEventId(e.target.value)}
+                  className="w-full appearance-none bg-emerald-50/90 border border-emerald-200 text-emerald-950 font-bold text-xs rounded-xl px-3.5 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.emoji || '🍻'} {ev.name}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="w-4 h-4 text-emerald-700 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
-              <button onClick={() => setShowNewEventModal(true)} className="bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 shrink-0">
+
+              <button
+                onClick={() => setShowNewEventModal(true)}
+                className="bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl hover:bg-slate-800 active:scale-95 transition flex items-center gap-1 shrink-0 shadow-sm"
+              >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Parche</span>
+                <span>Parche</span>
               </button>
-              <button onClick={() => setShowGuestsModal(true)} className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl flex items-center gap-1 shrink-0 shadow-sm">
+
+              <button
+                onClick={() => setShowGuestsModal(true)}
+                className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl active:scale-95 transition flex items-center gap-1 shrink-0 shadow-sm"
+              >
                 <span>+ Externo ({eventGuests.length})</span>
               </button>
             </div>
           </header>
 
+          {/* Contenido principal */}
           <main className="max-w-lg mx-auto px-4 pt-4">
             {activeTab === 'gastos' && (
               <div className="space-y-4">
-                <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 rounded-3xl p-5 text-white shadow-lg">
-                  <p className="text-emerald-300 text-xs font-semibold uppercase">Total en {currentEvent.name}</p>
-                  <h2 className="text-3xl font-black mt-1">{formatCOP(totalEventSpent)}</h2>
-                  <div className="mt-4 flex gap-2.5">
-                    <button onClick={() => { setExpPaidBy(currentMemberId); setExpParticipants(activePeopleList.map((m) => m.id)); setShowAddExpenseModal(true); }} className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2">
-                      <Plus className="w-5 h-5" />
+                <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="text-emerald-300 text-xs font-semibold uppercase tracking-wider">
+                        Total acumulado en {currentEvent.name}
+                      </p>
+                      <h2 className="text-3xl font-black mt-1 tracking-tight">
+                        {formatCOP(totalEventSpent)}
+                      </h2>
+                      <p className="text-slate-300 text-xs mt-1.5">
+                        {eventExpenses.length} {eventExpenses.length === 1 ? 'gasto registrado' : 'gastos registrados'}
+                      </p>
+                    </div>
+                    <div className="text-3xl bg-white/10 p-2.5 rounded-2xl">
+                      {currentEvent.emoji || '🍻'}
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex gap-2.5">
+                    <button
+                      onClick={() => {
+                        setExpPaidBy(currentMemberId);
+                        setExpParticipants(activePeopleList.map((m) => m.id));
+                        setShowAddExpenseModal(true);
+                      }}
+                      className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-md active:scale-95 transition"
+                    >
+                      <Plus className="w-5 h-5 stroke-[2.5]" />
                       <span>Agregar Gasto</span>
                     </button>
-                    <button onClick={() => setActiveTab('cuentas')} className="bg-white/15 hover:bg-white/25 text-white font-bold py-3 px-4 rounded-2xl text-xs">
-                      Ver Cuentas
+                    <button
+                      onClick={() => setActiveTab('cuentas')}
+                      className="bg-white/15 hover:bg-white/25 text-white font-bold py-3 px-4 rounded-2xl flex items-center justify-center gap-1.5 text-xs transition"
+                    >
+                      <Wallet className="w-4 h-4" />
+                      <span>Ver Cuentas</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  {eventExpenses.map((exp) => {
-                    const payer = activePeopleMap[exp.paidBy];
-                    const partCount = exp.participants?.length || 0;
-                    return (
-                      <div key={exp.id} className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <MemberAvatar member={payer} size="md" />
-                            <div>
-                              <h4 className="font-bold text-slate-900 text-sm">{exp.description}</h4>
-                              <p className="text-xs text-slate-500">Pagó <span className="font-bold text-slate-700">{payer?.name}</span></p>
+                <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                      <Heart className="w-4 h-4 fill-rose-500" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        Prioridad de pareja: {appSettings.useCoupleCrossings ? 'Activada 💕' : 'Desactivada'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Si uno de la pareja debe y el otro cobra, se pagan entre ellos primero
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowPairsConfigModal(true)}
+                    className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl transition shrink-0"
+                  >
+                    Configurar
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2.5 px-1">
+                    <h3 className="font-extrabold text-sm text-slate-800">Movimientos de la Vaca</h3>
+                    <span className="text-xs text-slate-500">{eventExpenses.length} ítems</span>
+                  </div>
+
+                  {eventExpenses.length === 0 ? (
+                    <div className="bg-white rounded-3xl p-8 text-center border border-dashed border-slate-300">
+                      <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                        <Receipt className="w-7 h-7" />
+                      </div>
+                      <h4 className="font-bold text-slate-800 text-base">Aún no hay gastos en este parche</h4>
+                      <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                        Toca en <strong>"+ Agregar Gasto"</strong> cuando alguien pague la cuenta, las polas o el transporte.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {eventExpenses.map((exp) => {
+                        const payer = activePeopleMap[exp.paidBy];
+                        const partCount = exp.participants?.length || 0;
+                        const perPerson = partCount > 0 ? exp.amount / partCount : 0;
+
+                        return (
+                          <div
+                            key={exp.id}
+                            className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:border-emerald-300 transition"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <MemberAvatar member={payer} size="md" />
+                                <div>
+                                  <h4 className="font-bold text-slate-900 text-sm leading-snug">
+                                    {exp.description}
+                                  </h4>
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    Pagó <span className="font-bold text-slate-700">{payer?.name || 'Alguien'}</span>
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="text-right">
+                                <span className="font-black text-base text-emerald-700 block">
+                                  {formatCOP(exp.amount)}
+                                </span>
+                                <span className="text-[11px] text-slate-400 font-medium">
+                                  {formatCOP(perPerson)} c/u
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[11px] font-semibold text-slate-400">
+                                  Vaca ({partCount}):
+                                </span>
+                                {partCount === activePeopleList.length ? (
+                                  <span className="text-[11px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full">
+                                    ¡Todos en el parche! ({activePeopleList.length})
+                                  </span>
+                                ) : (
+                                  <div className="flex flex-wrap gap-1">
+                                    {(exp.participants || []).slice(0, 6).map((pId) => (
+                                      <span
+                                        key={pId}
+                                        className="text-[10px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full"
+                                      >
+                                        {activePeopleMap[pId]?.name}
+                                      </span>
+                                    ))}
+                                    {partCount > 6 && (
+                                      <span className="text-[10px] bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded-full">
+                                        +{partCount - 6} más
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              <button
+                                onClick={() => handleDeleteExpense(exp.id)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition"
+                                title="Eliminar gasto"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <span className="font-black text-base text-emerald-700 block">{formatCOP(exp.amount)}</span>
-                            <span className="text-[11px] text-slate-400">{partCount > 0 ? formatCOP(exp.amount / partCount) : formatCOP(0)} c/u</span>
-                          </div>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
-                          <span className="text-[11px] text-slate-500 font-semibold">Participan: {partCount}/{activePeopleList.length}</span>
-                          <button onClick={() => handleDeleteExpense(exp.id)} className="text-slate-400 hover:text-rose-600 p-1"><Trash2 className="w-4 h-4" /></button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -805,101 +1435,231 @@
                 <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="font-extrabold text-base">¿Quién le paga a quién?</h2>
-                      <p className="text-xs text-slate-500">Cobros individuales con prioridad entre parejas</p>
+                      <h2 className="font-extrabold text-base text-slate-900">¿Quién le paga a quién?</h2>
+                      <p className="text-xs text-slate-500">
+                        Saldos individuales exactos con prioridad entre parejas
+                      </p>
                     </div>
-                    <button onClick={() => setShowPairsConfigModal(true)} className="p-2 bg-slate-100 rounded-xl"><Settings className="w-4 h-4" /></button>
+                    <button
+                      onClick={() => setShowPairsConfigModal(true)}
+                      className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition"
+                    >
+                      <Settings className="w-4 h-4" />
+                    </button>
                   </div>
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-amber-700" />
-                      <span className="text-xs font-bold text-amber-950">Recordatorios cada 5 horas</span>
+
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-amber-950">Recordatorios cada 5 horas</p>
+                        <p className="text-[11px] text-amber-800">
+                          {notificationsEnabled ? 'Alertas activas en este dispositivo' : 'Activa alertas o cobra por WhatsApp'}
+                        </p>
+                      </div>
                     </div>
-                    <button onClick={handleEnableNotifications} className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500 text-white">
+                    <button
+                      onClick={handleEnableNotifications}
+                      className={`text-xs font-bold px-3 py-1.5 rounded-xl transition shrink-0 ${
+                        notificationsEnabled ? 'bg-emerald-600 text-white' : 'bg-amber-500 hover:bg-amber-600 text-white'
+                      }`}
+                    >
                       {notificationsEnabled ? 'Activas ✓' : 'Activar'}
                     </button>
                   </div>
                 </div>
 
-                {enrichedTransfers.map((tr) => {
-                  const debtor = activePeopleMap[tr.from];
-                  const creditor = activePeopleMap[tr.to];
-                  return (
-                    <div key={tr.id} className={`rounded-3xl p-4 border ${tr.isPaid ? 'bg-emerald-50/60 border-emerald-200 opacity-85' : 'bg-white border-slate-200 shadow-sm'}`}>
-                      {tr.isCouplePriority && (
-                        <div className="mb-2 inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
-                          <Heart className="w-3 h-3 fill-rose-600" />
-                          <span>Prioridad de pareja 💕</span>
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <MemberAvatar member={debtor} size="md" />
-                          <div>
-                            <div className="flex items-center gap-1.5 font-extrabold text-sm">
-                              <span>{debtor?.name}</span>
-                              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                              <span className="text-emerald-700">{creditor?.name}</span>
-                            </div>
-                            <p className="text-[11px] text-slate-500">{creditor?.accountNumber ? `${creditor.bank}: ${creditor.accountNumber}` : 'Sin cuenta registrada'}</p>
-                          </div>
-                        </div>
-                        <span className={`font-black text-base ${tr.isPaid ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatCOP(tr.amount)}</span>
+                <div className="space-y-3">
+                  {enrichedTransfers.length === 0 ? (
+                    <div className="bg-white rounded-3xl p-8 text-center border border-slate-200">
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+                        <CheckCircle2 className="w-6 h-6" />
                       </div>
-                      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                        <button onClick={() => handleTogglePaid(tr)} className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold ${tr.isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                          {tr.isPaid ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-                          <span>{tr.isPaid ? '¡Pagado!' : 'Marcar como pagado'}</span>
-                        </button>
-                        {!tr.isPaid && (
-                          <div className="flex items-center gap-1.5">
-                            <div className="bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              <span>{getReminderCountdown(tr.createdAt)}</span>
-                            </div>
-                            <button onClick={() => handleSendWhatsAppReminder(tr)} className="bg-[#25D366] text-white font-extrabold text-xs px-3 py-2 rounded-xl flex items-center gap-1">
-                              <MessageCircle className="w-3.5 h-3.5" />
-                              <span>Cobrar</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <p className="font-bold text-slate-800 text-sm">¡Cuentas en cero!</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        No hay transferencias pendientes en este parche.
+                      </p>
                     </div>
-                  );
-                })}
+                  ) : (
+                    enrichedTransfers.map((tr) => {
+                      const debtor = activePeopleMap[tr.from];
+                      const creditor = activePeopleMap[tr.to];
+                      const countdown = getReminderCountdown(tr.createdAt);
+
+                      return (
+                        <div
+                          key={tr.id}
+                          className={`rounded-3xl p-4 border transition-all ${
+                            tr.isPaid
+                              ? 'bg-emerald-50/60 border-emerald-200 opacity-85'
+                              : tr.isCouplePriority
+                              ? 'bg-gradient-to-r from-rose-50/80 via-white to-white border-rose-200 shadow-sm'
+                              : 'bg-white border-slate-200 shadow-sm'
+                          }`}
+                        >
+                          {tr.isCouplePriority && (
+                            <div className="mb-2 inline-flex items-center gap-1 bg-rose-100 text-rose-800 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
+                              <Heart className="w-3 h-3 fill-rose-600 text-rose-600" />
+                              <span>Cruce de pareja 💕</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <MemberAvatar member={debtor} size="md" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-extrabold text-sm text-slate-900 truncate">
+                                    {debtor?.name}
+                                  </span>
+                                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="font-extrabold text-sm text-emerald-700 truncate">
+                                    {creditor?.name}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {creditor?.accountNumber
+                                    ? `${creditor.bank}: ${creditor.accountNumber}`
+                                    : `${creditor?.name} (Sin cuenta registrada)`}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className={`font-black text-base block ${tr.isPaid ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                                {formatCOP(tr.amount)}
+                              </span>
+                              {creditor?.accountNumber && (
+                                <button
+                                  onClick={() => copyToClipboard(creditor.accountNumber, tr.id)}
+                                  className="text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                                >
+                                  {copiedId === tr.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                                  <span>Copiar cuenta</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                            <button
+                              onClick={() => handleTogglePaid(tr)}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-extrabold transition active:scale-95 ${
+                                tr.isPaid ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {tr.isPaid ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <Circle className="w-4 h-4 shrink-0 text-slate-400" />}
+                              <span>{tr.isPaid ? '¡Pagado!' : 'Marcar como pagado'}</span>
+                            </button>
+
+                            {!tr.isPaid ? (
+                              <div className="flex items-center gap-1.5">
+                                <div className="bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                                  <span>{countdown}</span>
+                                </div>
+                                <button
+                                  onClick={() => handleSendWhatsAppReminder(tr)}
+                                  className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  <span>Cobrar</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                                <ShieldCheck className="w-4 h-4" />
+                                <span>Verificado</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
 
             {activeTab === 'bancos' && (
-              <div className="space-y-3">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input type="text" value={bankSearch} onChange={(e) => setBankSearch(e.target.value)} placeholder="Buscar FOMO, externo o banco..." className="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium" />
-                </div>
-                {activePeopleList.filter((m) => m.name.toLowerCase().includes(bankSearch.toLowerCase()) || (m.bank || '').toLowerCase().includes(bankSearch.toLowerCase())).map((m) => (
-                  <div key={m.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <MemberAvatar member={m} size="md" />
-                      <div className="min-w-0">
-                        <p className="font-extrabold text-sm truncate">{m.name}</p>
-                        {m.accountNumber ? (
-                          <div>
-                            <p className="text-xs font-bold text-emerald-700">{m.bank}</p>
-                            <p className="text-sm font-mono font-extrabold text-slate-800">{m.accountNumber}</p>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic">Sin cuenta registrada</p>
-                        )}
-                      </div>
-                    </div>
-                    {m.accountNumber && (
-                      <button onClick={() => copyToClipboard(m.accountNumber, m.id)} className="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-800 flex items-center gap-1">
-                        {copiedId === m.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedId === m.id ? 'Copiado' : 'Copiar'}</span>
-                      </button>
-                    )}
+              <div className="space-y-4">
+                <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
+                  <div>
+                    <h2 className="font-extrabold text-base text-slate-900">Cuentas del Parche</h2>
+                    <p className="text-xs text-slate-500">Busca y copia rápidamente la cuenta de cualquier integrante</p>
                   </div>
-                ))}
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={bankSearch}
+                      onChange={(e) => setBankSearch(e.target.value)}
+                      placeholder="Buscar por nombre o banco..."
+                      className="w-full bg-slate-100 border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {activePeopleList
+                    .filter((m) => {
+                      const q = bankSearch.toLowerCase().trim();
+                      if (!q) return true;
+                      return (
+                        m.name.toLowerCase().includes(q) ||
+                        (m.bank || '').toLowerCase().includes(q) ||
+                        (m.accountNumber || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((member) => {
+                      const hasAccount = Boolean(member.accountNumber?.trim());
+                      const partner = member.partnerId ? membersMap[member.partnerId] : null;
+
+                      return (
+                        <div
+                          key={member.id}
+                          className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <MemberAvatar member={member} size="md" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="font-extrabold text-sm text-slate-900 truncate">{member.name}</h3>
+                                {partner && (
+                                  <span className="text-[10px] bg-rose-50 text-rose-600 font-bold px-2 py-0.5 rounded-full">
+                                    ♥ {partner.name}
+                                  </span>
+                                )}
+                              </div>
+                              {hasAccount ? (
+                                <div className="mt-0.5">
+                                  <p className="text-xs font-bold text-emerald-700">
+                                    {member.bank} • <span className="text-slate-600 font-medium">{member.accountType}</span>
+                                  </p>
+                                  <p className="text-sm font-mono font-extrabold text-slate-800">{member.accountNumber}</p>
+                                  {member.breB && <p className="text-[11px] text-indigo-600 font-semibold">Bre-B: {member.breB}</p>}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-slate-400 italic mt-0.5">Sin cuenta registrada aún</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {hasAccount && (
+                            <button
+                              onClick={() => copyToClipboard(member.accountNumber, `bank_${member.id}`)}
+                              className="px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 flex items-center gap-1.5 shrink-0"
+                            >
+                              {copiedId === `bank_${member.id}` ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              <span>{copiedId === `bank_${member.id}` ? 'Copiado' : 'Copiar'}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
               </div>
             )}
 
@@ -908,152 +1668,316 @@
                 <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm text-center">
                   <div className="relative inline-block mx-auto">
                     <MemberAvatar member={currentMember} size="xl" showRing />
-                    <label htmlFor="prof-photo" className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer">
+                    <label
+                      htmlFor="photo-upload"
+                      className="absolute bottom-0 right-0 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center cursor-pointer shadow-md hover:bg-emerald-600 transition"
+                    >
                       <Camera className="w-4 h-4" />
-                      <input id="prof-photo" type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                      <input id="photo-upload" type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                     </label>
                   </div>
-                  <h2 className="font-black text-xl mt-3">{currentMember.name}</h2>
-                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
-                    {currentMember.partnerId ? `♥ Pareja con ${membersMap[currentMember.partnerId]?.name}` : 'Sin pareja'}
-                  </p>
-                  <div className="grid grid-cols-2 gap-3 mt-4 text-left">
-                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3">
-                      <p className="text-[11px] font-bold text-rose-700">Debo en total</p>
-                      <p className="text-lg font-black text-rose-900">{formatCOP(personalSummary.totalIOwe)}</p>
+
+                  <h2 className="font-black text-xl text-slate-900 mt-3">{currentMember.name}</h2>
+                  {currentMember.partnerId ? (
+                    <p className="text-xs font-bold text-rose-600 inline-flex items-center gap-1 mt-0.5">
+                      <Heart className="w-3 h-3 fill-rose-500" />
+                      <span>Pareja con {membersMap[currentMember.partnerId]?.name}</span>
+                    </p>
+                  ) : (
+                    <p className="text-xs font-semibold text-slate-400 mt-0.5">Sin pareja</p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3 mt-5 text-left">
+                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5">
+                      <p className="text-[11px] font-bold text-rose-700 uppercase">Debo</p>
+                      <p className="text-lg font-black text-rose-900 mt-0.5">{formatCOP(personalSummary.totalIOwe)}</p>
                     </div>
-                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
-                      <p className="text-[11px] font-bold text-emerald-700">Me deben en total</p>
-                      <p className="text-lg font-black text-emerald-900">{formatCOP(personalSummary.totalOwedToMe)}</p>
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5">
+                      <p className="text-[11px] font-bold text-emerald-700 uppercase">Me deben</p>
+                      <p className="text-lg font-black text-emerald-900 mt-0.5">{formatCOP(personalSummary.totalOwedToMe)}</p>
                     </div>
                   </div>
                 </div>
 
                 <form onSubmit={handleSaveProfile} className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3.5">
-                  <h3 className="font-extrabold text-sm">Editar mi perfil y cuenta</h3>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Banco</label>
-                    <select value={editBank} onChange={(e) => setEditBank(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
-                      {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
-                    </select>
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-emerald-600" />
+                    <h3 className="font-extrabold text-sm text-slate-900">Mis Datos Bancarios</h3>
                   </div>
+
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Número de cuenta</label>
-                    <input type="text" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Pareja en el parche</label>
-                    <select value={editPartnerId} onChange={(e) => setEditPartnerId(e.target.value)} className="w-full bg-rose-50/60 border border-rose-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
-                      <option value="">Sin pareja</option>
-                      {membersList.filter((m) => m.id !== currentMember.id).map((m) => (
-                        <option key={m.id} value={m.id}>♥ Pareja con {m.name}</option>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Banco o Billetera</label>
+                    <select
+                      value={editBank}
+                      onChange={(e) => setEditBank(e.target.value)}
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
+                    >
+                      {BANKS_COLOMBIA.map((b) => (
+                        <option key={b} value={b}>{b}</option>
                       ))}
                     </select>
                   </div>
-                  <button type="submit" className="w-full bg-slate-900 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl">
-                    Guardar cambios
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Número de Cuenta / Celular</label>
+                    <input
+                      type="text"
+                      value={editAccountNumber}
+                      onChange={(e) => setEditAccountNumber(e.target.value)}
+                      placeholder="Ej: 3001234567"
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Pareja en el parche</label>
+                    <select
+                      value={editPartnerId}
+                      onChange={(e) => setEditPartnerId(e.target.value)}
+                      className="w-full bg-rose-50/60 border border-rose-200 text-rose-950 rounded-xl px-3.5 py-2.5 text-sm font-bold"
+                    >
+                      <option value="">Sin pareja</option>
+                      {membersList
+                        .filter((m) => m.id !== currentMember.id)
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            ♥ Pareja con {m.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Llave Bre-B (Opcional)</label>
+                    <input
+                      type="text"
+                      value={editBreB}
+                      onChange={(e) => setEditBreB(e.target.value)}
+                      placeholder="Ej: @usuario"
+                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full bg-slate-900 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl transition shadow-md"
+                  >
+                    Guardar mis datos
                   </button>
                 </form>
               </div>
             )}
           </main>
 
+          {/* Barra inferior */}
           <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 shadow-lg">
             <div className="max-w-lg mx-auto grid grid-cols-4 gap-1">
-              <button onClick={() => setActiveTab('gastos')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'gastos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+              <button
+                onClick={() => setActiveTab('gastos')}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${
+                  activeTab === 'gastos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'
+                }`}
+              >
                 <Receipt className="w-5 h-5 mb-0.5" />
                 <span className="text-[11px]">La Vaca</span>
               </button>
-              <button onClick={() => setActiveTab('cuentas')} className={`relative flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'cuentas' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+
+              <button
+                onClick={() => setActiveTab('cuentas')}
+                className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${
+                  activeTab === 'cuentas' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'
+                }`}
+              >
                 <Wallet className="w-5 h-5 mb-0.5" />
                 <span className="text-[11px]">Cuentas</span>
               </button>
-              <button onClick={() => setActiveTab('bancos')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'bancos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+
+              <button
+                onClick={() => setActiveTab('bancos')}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${
+                  activeTab === 'bancos' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'
+                }`}
+              >
                 <CreditCard className="w-5 h-5 mb-0.5" />
                 <span className="text-[11px]">Bancos</span>
               </button>
-              <button onClick={() => setActiveTab('perfil')} className={`flex flex-col items-center py-1.5 rounded-2xl ${activeTab === 'perfil' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'}`}>
+
+              <button
+                onClick={() => setActiveTab('perfil')}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${
+                  activeTab === 'perfil' ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-500 font-semibold'
+                }`}
+              >
                 <User className="w-5 h-5 mb-0.5" />
                 <span className="text-[11px]">Mi Perfil</span>
               </button>
             </div>
           </nav>
 
+          {/* Modal agregar gasto */}
           {showAddExpenseModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
               <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-black text-lg">Agregar Gasto</h3>
-                  <button onClick={() => setShowAddExpenseModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                  <h3 className="font-black text-lg text-slate-900">Agregar Gasto a la Vaca</h3>
+                  <button onClick={() => setShowAddExpenseModal(false)} className="p-2 bg-slate-100 rounded-full text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
+
                 <form onSubmit={handleAddExpense} className="space-y-4 mt-4">
-                  <input type="text" required value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="¿Qué se pagó? (Ej: Polas, Asado)" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold" />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">¿Qué se pagó?</label>
+                    <input
+                      type="text"
+                      required
+                      value={expDesc}
+                      onChange={(e) => setExpDesc(e.target.value)}
+                      placeholder="Ej: Polas, Asado, Uber..."
+                      className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold"
+                    />
+                  </div>
+
                   <div className="grid grid-cols-2 gap-3">
-                    <input type="number" required min="100" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Valor (COP)" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-black" />
-                    <select value={expPaidBy} onChange={(e) => setExpPaidBy(e.target.value)} className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-bold">
-                      {activePeopleList.map((m) => <option key={m.id} value={m.id}>Pagó: {m.name}</option>)}
-                    </select>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Valor total (COP)</label>
+                      <input
+                        type="number"
+                        required
+                        min="100"
+                        value={expAmount}
+                        onChange={(e) => setExpAmount(e.target.value)}
+                        placeholder="Ej: 150000"
+                        className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">¿Quién pagó?</label>
+                      <select
+                        value={expPaidBy}
+                        onChange={(e) => setExpPaidBy(e.target.value)}
+                        className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-bold"
+                      >
+                        {activePeopleList.map((m) => (
+                          <option key={m.id} value={m.id}>{m.name}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto p-1 bg-slate-50 rounded-2xl border border-slate-200">
-                    {activePeopleList.map((m) => {
-                      const selected = expParticipants.includes(m.id);
-                      return (
-                        <button key={m.id} type="button" onClick={() => setExpParticipants((prev) => prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id])} className={`px-2.5 py-2 rounded-xl text-xs font-bold truncate ${selected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
-                          {m.name}
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold text-slate-700">
+                        Participantes ({expParticipants.length}/{activePeopleList.length})
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setExpParticipants(activePeopleList.map((m) => m.id))}
+                          className="text-[11px] font-bold text-emerald-700"
+                        >
+                          Todos
                         </button>
-                      );
-                    })}
+                        <button
+                          type="button"
+                          onClick={() => setExpParticipants([])}
+                          className="text-[11px] font-bold text-slate-500"
+                        >
+                          Ninguno
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 max-h-48 overflow-y-auto p-1 bg-slate-50 rounded-2xl border border-slate-200">
+                      {activePeopleList.map((m) => {
+                        const selected = expParticipants.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              setExpParticipants((prev) =>
+                                prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id]
+                              );
+                            }}
+                            className={`px-2.5 py-2 rounded-xl text-xs font-bold truncate ${
+                              selected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                            }`}
+                          >
+                            {m.name}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <button type="submit" className="w-full bg-emerald-600 text-white font-black py-3.5 rounded-2xl shadow-lg">Guardar Gasto</button>
+
+                  <button
+                    type="submit"
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl shadow-lg"
+                  >
+                    Guardar Gasto
+                  </button>
                 </form>
               </div>
             </div>
           )}
 
+          {/* Modal gente externa en parche */}
           {showGuestsModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
               <div className="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div>
-                    <h3 className="font-black text-lg">Gente externa en {currentEvent.name}</h3>
-                    <p className="text-xs text-slate-500">Solo aplica para este parche sin alterar los 24 FOMOs</p>
+                    <h3 className="font-black text-lg text-slate-900">Gente externa en {currentEvent.name}</h3>
+                    <p className="text-xs text-slate-500">Agrega invitados solo para este parche</p>
                   </div>
-                  <button onClick={() => setShowGuestsModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                  <button onClick={() => setShowGuestsModal(false)} className="p-2 bg-slate-100 rounded-full text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
 
                 <form onSubmit={handleAddExternalGuest} className="space-y-3">
-                  <input
-                    type="text"
-                    required
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="Nombre del invitado (Ej: Pipe, Caro)"
-                    className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm font-semibold"
-                  />
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <select
-                      value={guestBank}
-                      onChange={(e) => setGuestBank(e.target.value)}
-                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold"
-                    >
-                      {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
-                    </select>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Nombre del invitado</label>
                     <input
                       type="text"
-                      value={guestAccount}
-                      onChange={(e) => setGuestAccount(e.target.value)}
-                      placeholder="Nequi / Cuenta (opcional)"
-                      className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium"
+                      required
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder="Ej: Pipe, Caro..."
+                      className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm font-semibold"
                     />
                   </div>
-                  <button type="submit" className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-2xl shadow-sm">
-                    + Agregar persona externa al parche
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Banco / App</label>
+                      <select
+                        value={guestBank}
+                        onChange={(e) => setGuestBank(e.target.value)}
+                        className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold"
+                      >
+                        {BANKS_COLOMBIA.map((b) => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Cuenta (Opcional)</label>
+                      <input
+                        type="text"
+                        value={guestAccount}
+                        onChange={(e) => setGuestAccount(e.target.value)}
+                        placeholder="Ej: 300..."
+                        className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium"
+                      />
+                    </div>
+                  </div>
+                  <button type="submit" className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-2xl">
+                    + Agregar persona externa
                   </button>
                 </form>
 
                 <div className="space-y-2 max-h-48 overflow-y-auto pt-2 border-t border-slate-100">
                   {eventGuests.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-2">Aún no hay gente externa en este parche.</p>
+                    <p className="text-xs text-slate-400 text-center py-2">No hay invitados externos en este parche.</p>
                   ) : (
                     eventGuests.map((g) => (
                       <div key={g.id} className="flex items-center justify-between bg-amber-50/70 border border-amber-200 px-3 py-2 rounded-2xl">
@@ -1061,12 +1985,7 @@
                           <p className="text-xs font-extrabold text-slate-900">{g.name}</p>
                           <p className="text-[11px] text-slate-600">{g.accountNumber ? `${g.bank}: ${g.accountNumber}` : g.bank}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveExternalGuest(g.id)}
-                          className="text-rose-600 hover:bg-rose-100 p-1.5 rounded-xl"
-                          title="Quitar invitado"
-                        >
+                        <button type="button" onClick={() => handleRemoveExternalGuest(g.id)} className="text-rose-600 p-1.5 rounded-xl">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -1077,42 +1996,105 @@
             </div>
           )}
 
+          {/* Modal crear nuevo parche */}
           {showNewEventModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
               <div className="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="font-black text-lg">Nuevo Parche</h3>
-                  <button onClick={() => setShowNewEventModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+                  <h3 className="font-black text-lg text-slate-900">Nuevo Parche Fomo</h3>
+                  <button onClick={() => setShowNewEventModal(false)} className="p-2 bg-slate-100 rounded-full text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
+
                 <form onSubmit={handleCreateEvent} className="space-y-4 mt-4">
-                  <input type="text" required value={newEventName} onChange={(e) => setNewEventName(e.target.value)} placeholder="Nombre del parche" className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold" />
-                  <button type="submit" className="w-full bg-slate-900 text-white font-black py-3 rounded-2xl">Crear Parche</button>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Emoji</label>
+                    <div className="flex gap-2">
+                      {['🍻', '🥩', '🎉', '🏖️', '🎂', '⚽', '🍕', '✈️'].map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setNewEventEmoji(em)}
+                          className={`w-10 h-10 rounded-xl text-xl flex items-center justify-center border ${
+                            newEventEmoji === em ? 'bg-emerald-100 border-emerald-500' : 'bg-slate-50 border-slate-200'
+                          }`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Nombre del parche</label>
+                    <input
+                      type="text"
+                      required
+                      value={newEventName}
+                      onChange={(e) => setNewEventName(e.target.value)}
+                      placeholder="Ej: Asado Finca, Cumple..."
+                      className="w-full bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold"
+                    />
+                  </div>
+
+                  <button type="submit" className="w-full bg-slate-900 hover:bg-emerald-700 text-white font-black py-3 rounded-2xl">
+                    Crear Parche
+                  </button>
                 </form>
               </div>
             </div>
           )}
 
+          {/* Modal configuración de parejas */}
           {showPairsConfigModal && (
-            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-              <div className="bg-white w-full max-w-md rounded-3xl p-5 max-h-[80vh] overflow-y-auto shadow-2xl space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <h3 className="font-black text-base">Prioridad de Parejas</h3>
-                  <button onClick={() => setShowPairsConfigModal(false)} className="p-2 bg-slate-100 rounded-full"><X className="w-4 h-4" /></button>
+            <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-black text-lg text-slate-900">Prioridad entre Parejas</h3>
+                    <p className="text-xs text-slate-500">Toca una pareja para pausar o activar su prioridad de cruce</p>
+                  </div>
+                  <button onClick={() => setShowPairsConfigModal(false)} className="p-2 bg-slate-100 rounded-full text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                {allDynamicPairs.map(([idA, idB]) => {
-                  const key = [idA, idB].sort().join('-');
-                  const isActive = !(appSettings.disabledPairs || []).includes(key);
-                  return (
-                    <div key={key} onClick={() => {
-                      const curr = appSettings.disabledPairs || [];
-                      const nextDisabled = isActive ? [...curr, key] : curr.filter((k) => k !== key);
-                      setAppSettings((prev) => ({ ...prev, disabledPairs: nextDisabled }));
-                    }} className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer ${isActive ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-slate-200 opacity-60'}`}>
-                      <span className="font-extrabold text-sm">{membersMap[idA]?.name} & {membersMap[idB]?.name}</span>
-                      <span className="text-xs font-bold">{isActive ? 'Activa' : 'Pausada'}</span>
-                    </div>
-                  );
-                })}
+
+                <div className="mt-4 space-y-2">
+                  {allDynamicPairs.map((pair) => {
+                    const [idA, idB] = pair;
+                    const key = pair.slice().sort().join('-');
+                    const isActive = !(appSettings.disabledPairs || []).includes(key);
+                    return (
+                      <div
+                        key={key}
+                        onClick={async () => {
+                          const curr = appSettings.disabledPairs || [];
+                          const nextDisabled = isActive ? [...curr, key] : curr.filter((k) => k !== key);
+                          setAppSettings((prev) => ({ ...prev, disabledPairs: nextDisabled }));
+                          const fb = window.__FOMO_FIREBASE__;
+                          if (cloudReady && cloudDb && cloudUser && fb) {
+                            try {
+                              await fb.setDoc(
+                                fb.doc(cloudDb, 'artifacts', cloudAppId, 'public', 'data', 'parche_config', 'general'),
+                                { disabledPairs: nextDisabled },
+                                { merge: true }
+                              );
+                            } catch (err) {
+                              console.error('Error guardando configuración de parejas:', err);
+                            }
+                          }
+                        }}
+                        className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer ${
+                          isActive ? 'bg-rose-50/70 border-rose-200' : 'bg-white border-slate-200 opacity-60'
+                        }`}
+                      >
+                        <span className="font-extrabold text-sm">{membersMap[idA]?.name} & {membersMap[idB]?.name}</span>
+                        <span className="text-xs font-bold">{isActive ? 'Activa' : 'Pausada'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

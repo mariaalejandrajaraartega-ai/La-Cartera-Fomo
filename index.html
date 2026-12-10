@@ -342,24 +342,36 @@
       const [settlementChecks, setSettlementChecks] = useState(saved?.settlementChecks || {});
       const [appSettings, setAppSettings] = useState(saved?.appSettings || { useCoupleCrossings: true, disabledPairs: [] });
 
-      // Conexión opcional con Firebase cuando el entorno inyecta __firebase_config
+      // Conexión con Firebase cuando existe configuración en el entorno o en el proyecto de GitHub Pages
       useEffect(() => {
         let unsubAuth = null;
         let cancelled = false;
 
         const initCloud = async () => {
           const fb = window.__FOMO_FIREBASE__;
-          if (!fb || typeof __firebase_config === 'undefined' || !__firebase_config) {
+          if (!fb) {
             return;
           }
           try {
-            const parsedConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-            if (!parsedConfig?.apiKey) return;
+            const hasEnvConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+            const parsedConfig = hasEnvConfig
+              ? (typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config)
+              : {
+                  apiKey: "AIzaSyCrAMH4bqwjxzeopXNBLOYW-4_UoTN61e0",
+                  authDomain: "la-cartera-fomo.firebaseapp.com",
+                  projectId: "la-cartera-fomo",
+                  storageBucket: "la-cartera-fomo.firebasestorage.app",
+                  messagingSenderId: "893411769319",
+                  appId: "1:893411769319:web:c632bbe793852ae37ddb42",
+                  measurementId: "G-2KH0R7WC3Z"
+                };
+
+            if (!parsedConfig?.apiKey || !parsedConfig?.projectId) return;
 
             const appInstance = fb.initializeApp(parsedConfig);
             const authInstance = fb.getAuth(appInstance);
             const dbInstance = fb.getFirestore(appInstance);
-            const resolvedAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'la-cartera-fomo-parche';
+            const resolvedAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'la-cartera-fomo';
 
             if (cancelled) return;
             setCloudAppId(resolvedAppId);
